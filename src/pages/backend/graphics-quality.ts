@@ -5,7 +5,9 @@ export const graphicsQualities = {
 } as const;
 export type GraphicsQuality = keyof typeof graphicsQualities;
 export function graphicsSize(name: GraphicsQuality, width: number, height: number) {
+    if (width < 200 || height < 200) return;
     const q = graphicsQualities[name];
     const scale = Math.min(1, q.width / width, q.height / height);
-    return {width: Math.max(4, Math.floor(width * scale / 4) * 4), height: Math.max(2, Math.floor(height * scale / 2) * 2)};
+    const size = {width: Math.floor(width * scale / 4) * 4, height: Math.floor(height * scale / 2) * 2};
+    if (size.width >= 200 && size.height >= 200) return size;
 }

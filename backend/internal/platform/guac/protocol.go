@@ -137,7 +137,11 @@ func Handshake(c io.ReadWriter, protocol string, values map[string]string) (*Rea
 	if len(args) < 2 || args[0] != "args" {
 		return nil, ErrProtocol
 	}
-	for _, p := range [][]string{{"size", "1280", "720", "96"}, {"audio"}, {"video"}, {"image", "image/png", "image/jpeg"}} {
+	width, height := "1280", "720"
+	if protocol == "rdp" && values["width"] != "" && values["height"] != "" {
+		width, height = values["width"], values["height"]
+	}
+	for _, p := range [][]string{{"size", width, height, "96"}, {"audio"}, {"video"}, {"image", "image/png", "image/jpeg"}} {
 		if e = write(p...); e != nil {
 			return nil, e
 		}

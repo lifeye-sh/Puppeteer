@@ -12,3 +12,9 @@ test('RDP profiles bound landscape/portrait sizes without upscale or resize drif
         }
     }
 });
+test('hidden or undersized RDP views use the server initial size',()=>{
+    for(const [w,h] of [[0,0],[0,800],[800,0],[198,600],[1920,199],[200,2160]]) {
+        assert.equal(graphicsSize('balanced',w,h),undefined);
+    }
+    assert.deepEqual(graphicsSize('balanced',201,201),{width:200,height:200});
+});

@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"puppeteer/backend/internal/platform/guac"
 	"strconv"
@@ -29,12 +30,21 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 		qualityName = names[0]
 	}
 	quality, _ := guac.DisplayQuality(qualityName)
+	expectedWidth, expectedHeight := "1280", "720"
+	query := url.Values{"graphicsTransport": {"raw"}, "graphicsDiagnostics": {"1"}, "graphicsQuality": {qualityName}}
+	if qualityName != "" {
+		query.Set("graphicsWidth", "1600")
+		query.Set("graphicsHeight", "900")
+		if qualityName != "economy" {
+			expectedWidth, expectedHeight = "1600", "900"
+		}
+	}
 	attach := func(t *testing.T, srv *httptest.Server, c *http.Cookie, id, ticket string) *websocket.Conn {
 		if !rawTransport {
 			return attach(t, srv, c, id, ticket)
 		}
 		h := http.Header{"Origin": []string{origin}, "Cookie": []string{c.String()}}
-		ws, _, e := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/api/sessions/"+id+"/ws?graphicsTransport=raw&graphicsDiagnostics=1&graphicsQuality="+qualityName, h)
+		ws, _, e := websocket.DefaultDialer.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/api/sessions/"+id+"/ws?"+query.Encode(), h)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -70,7 +80,8 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 		t.Fatal(e)
 	}
 	defer daemon.Close()
-	sizes := make(chan []string, 16)
+	var forwardedSizes atomic.Int32
+	syncedAfterResize := make(chan struct{}, 1)
 	var inputs atomic.Int32
 	var keepalives atomic.Int32
 	go func() {
@@ -87,17 +98,26 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 				if _, e := reader.Read(); e != nil {
 					return
 				}
-				io.WriteString(c, guac.Encode("args", "VERSION_1_1_0", "hostname", "port", "password", "read-only", "security", "ignore-cert", "color-depth", "enable-font-smoothing"))
-				for i := 0; i < 4; i++ {
+				io.WriteString(c, guac.Encode("args", "VERSION_1_1_0", "hostname", "port", "password", "read-only", "security", "ignore-cert", "color-depth", "enable-font-smoothing", "resize-method", "width", "height"))
+				size, e := reader.Read()
+				if e != nil || len(size) != 4 || size[0] != "size" || size[1] != expectedWidth || size[2] != expectedHeight || size[3] != "96" {
+					t.Error("incorrect initial display size", size)
+					return
+				}
+				for i := 0; i < 3; i++ {
 					if _, e := reader.Read(); e != nil {
 						return
 					}
 				}
 				p, e := reader.Read()
-				if e != nil || len(p) != 10 {
+				if e != nil || len(p) != 13 {
 					return
 				}
 				if legacyRDP && (p[6] != "rdp" || p[7] != "false" || p[8] != strconv.Itoa(quality.Depth) || p[9] != strconv.FormatBool(quality.Smooth)) {
+					return
+				}
+				if legacyRDP && (p[10] != "" || p[11] != expectedWidth || p[12] != expectedHeight) {
+					t.Error("incorrect RDP display parameters", p[10:])
 					return
 				}
 				remote, e := net.Dial("tcp", net.JoinHostPort(p[2], p[3]))
@@ -117,7 +137,10 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 						return
 					}
 					if p[0] == "size" {
-						sizes <- p
+						forwardedSizes.Add(1)
+					}
+					if len(p) == 2 && p[0] == "sync" && p[1] == "47" {
+						syncedAfterResize <- struct{}{}
 					}
 					if p[0] == "key" {
 						inputs.Add(1)
@@ -192,16 +215,19 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 		}
 	}
 	if legacyRDP {
-		send(ws, "size", "3840", "2160")
+		// Previously deployed browsers send size changes. A following sync must
+		// still reach the gateway on the same connection.
+		send(ws, "size", "1280", "800")
+		send(ws, "sync", "47")
 		select {
-		case size := <-sizes:
-			if size[1] != strconv.Itoa(quality.Width) || size[2] != strconv.Itoa(quality.Height) {
-				t.Fatal("quality bypass", size)
-			}
-		case <-time.After(time.Second):
-			t.Fatal("resize missing")
+		case <-syncedAfterResize:
+		case <-time.After(5 * time.Second):
+			t.Fatal("gateway did not receive sync after viewport change")
 		}
 		readFrame(ws)
+		if forwardedSizes.Load() != 0 {
+			t.Fatal("RDP size was forwarded after negotiation")
+		}
 	}
 	if _, e = a.db.Exec(ctx, `UPDATE sessions SET last_activity_at=clock_timestamp()-interval '5 minutes' WHERE id=$1`, id); e != nil {
 		t.Fatal(e)
@@ -303,6 +329,37 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 			expect(t, call(t, srv.URL, "GET", "/api/sessions/"+ids[i]+"/recording", nil, admin, origin), 200)
 		}
 		t.Logf("graphics simulated capacity: concurrent=4 input/response rounds=%d elapsed=%s", frames, time.Since(start))
+	}
+}
+
+func TestInitialRDPSize(t *testing.T) {
+	for _, tt := range []struct {
+		name, quality, query string
+		width, height        int
+		ok                   bool
+	}{
+		{"old client", "", "", 1280, 720, true},
+		{"quality fallback", "balanced", "", 1920, 1080, true},
+		{"small viewport", "balanced", "graphicsWidth=813&graphicsHeight=601", 812, 600, true},
+		{"large viewport", "economy", "graphicsWidth=2560&graphicsHeight=1440", 1280, 720, true},
+		{"missing height", "balanced", "graphicsWidth=800", 0, 0, false},
+		{"duplicate width", "balanced", "graphicsWidth=800&graphicsWidth=900&graphicsHeight=600", 0, 0, false},
+		{"empty size", "balanced", "graphicsWidth=&graphicsHeight=", 0, 0, false},
+		{"small height", "sharp", "graphicsWidth=800&graphicsHeight=1", 0, 0, false},
+		{"oversized width", "sharp", "graphicsWidth=8193&graphicsHeight=600", 0, 0, false},
+		{"noninteger", "balanced", "graphicsWidth=12.5&graphicsHeight=600", 0, 0, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			quality, _ := guac.DisplayQuality(tt.quality)
+			query, err := url.ParseQuery(tt.query)
+			if err != nil {
+				t.Fatal(err)
+			}
+			w, h, ok := initialRDPSize(query, quality)
+			if w != tt.width || h != tt.height || ok != tt.ok {
+				t.Fatalf("got (%d, %d, %t), want (%d, %d, %t)", w, h, ok, tt.width, tt.height, tt.ok)
+			}
+		})
 	}
 }
 

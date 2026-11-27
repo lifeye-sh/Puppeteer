@@ -10,6 +10,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"puppeteer/backend/internal/modules/connectivity"
 	"puppeteer/backend/internal/modules/identity"
 	"puppeteer/backend/internal/modules/resource"
@@ -29,6 +30,26 @@ func graphicsClientFailure(operation string, err error) string {
 		return "client_" + operation + "_timeout"
 	}
 	return "client_disconnected"
+}
+
+func initialRDPSize(query url.Values, quality guac.Quality) (int, int, bool) {
+	widths, heights := query["graphicsWidth"], query["graphicsHeight"]
+	if len(widths) == 0 && len(heights) == 0 {
+		if quality.Name == "legacy" {
+			return 1280, 720, true
+		}
+		return quality.Width, quality.Height, true
+	}
+	if len(widths) != 1 || len(heights) != 1 {
+		return 0, 0, false
+	}
+	width, werr := strconv.ParseUint(widths[0], 10, 16)
+	height, herr := strconv.ParseUint(heights[0], 10, 16)
+	if werr != nil || herr != nil || width < 200 || height < 200 || width > 8192 || height > 8192 {
+		return 0, 0, false
+	}
+	w, h := quality.ClampSize(int(width), int(height))
+	return max(200, w), max(200, h), true
 }
 
 // graphicsRelay is a single-use private TCP bridge. guacd cannot choose another
@@ -71,13 +92,14 @@ func graphicsRelay(ctx context.Context, upstream net.Conn, peer net.IP) (*net.TC
 
 func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session, asset resource.Asset, state *string) error {
 	ctx, id := l.ctx, v.ID
-	rawTransport := r.URL.Query().Get("graphicsTransport") == "raw"
-	quality, validQuality := guac.DisplayQuality(r.URL.Query().Get("graphicsQuality"))
+	query := r.URL.Query()
+	rawTransport := query.Get("graphicsTransport") == "raw"
+	quality, validQuality := guac.DisplayQuality(query.Get("graphicsQuality"))
 	connectionStarted := time.Now()
 	stage := func(name, label string) func(error) {
 		started := time.Now()
 		report := func(status string, elapsed int64) {
-			if r.URL.Query().Get("graphicsDiagnostics") == "1" {
+			if query.Get("graphicsDiagnostics") == "1" {
 				data, _ := json.Marshal(map[string]any{"stage": name, "label": label, "status": status, "elapsedMs": elapsed})
 				_ = l.send('P', string(data))
 			}
@@ -100,6 +122,14 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 	fail := func(reason, message string) error { _ = l.send('0', message); l.stop(reason); return nil }
 	if !validQuality {
 		return fail("graphics_quality_invalid", "未知的远程桌面画质档位")
+	}
+	var width, height int
+	if asset.Protocol == "rdp" {
+		var ok bool
+		width, height, ok = initialRDPSize(query, quality)
+		if !ok {
+			return fail("graphics_size_invalid", "远程桌面初始尺寸无效")
+		}
 	}
 	if a.config.GuacdAddr == "" || a.config.GuacdRelayHost == "" {
 		return fail("graphics_unavailable", "图形连接服务未配置")
@@ -141,8 +171,9 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 		return fail("graphics_relay_failed", "无法建立图形连接通道")
 	}
 	defer relay.Close()
-	values := map[string]string{"hostname": a.config.GuacdRelayHost, "port": strconv.Itoa(relay.Addr().(*net.TCPAddr).Port), "read-only": strconv.FormatBool(v.Readonly), "security": "nla", "ignore-cert": "false", "cert-fingerprints": guac.CertificateFingerprints(asset.CertFingerprint), "disable-copy": "true", "disable-paste": "true", "enable-drive": "false", "enable-printing": "false", "enable-audio": "false", "disable-audio": "true", "color-depth": "24", "resize-method": "display-update", "enable-wallpaper": "false"}
+	values := map[string]string{"hostname": a.config.GuacdRelayHost, "port": strconv.Itoa(relay.Addr().(*net.TCPAddr).Port), "read-only": strconv.FormatBool(v.Readonly), "security": "nla", "ignore-cert": "false", "cert-fingerprints": guac.CertificateFingerprints(asset.CertFingerprint), "disable-copy": "true", "disable-paste": "true", "enable-drive": "false", "enable-printing": "false", "enable-audio": "false", "disable-audio": "true", "color-depth": "24", "enable-wallpaper": "false"}
 	if asset.Protocol == "rdp" {
+		values["width"], values["height"] = strconv.Itoa(width), strconv.Itoa(height)
 		quality.Apply(values)
 	}
 	if asset.Protocol == "rdp" && asset.RDPSecurity == "rdp" {
@@ -407,10 +438,9 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 			return fail("graphics_input_denied", "只读或通道策略禁止此操作")
 		}
 		if p[0] == "size" && asset.Protocol == "rdp" {
-			width, _ := strconv.Atoi(p[1])
-			height, _ := strconv.Atoi(p[2])
-			width, height = quality.ClampSize(width, height)
-			p[1], p[2] = strconv.Itoa(width), strconv.Itoa(height)
+			// Older browsers send viewport updates. The RDP surface is negotiated
+			// once per connection; scaling the existing surface is local.
+			continue
 		}
 		if p[0] == "key" || p[0] == "mouse" || p[0] == "touch" {
 			if e = a.sessionActivity(l, id); e != nil {
