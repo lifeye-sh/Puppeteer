@@ -60,20 +60,26 @@ export default function BackendGraphicsSession({assetId,asset,connectRequest,onS
   setState(mode==='resize'?'正在调整远端分辨率':mode==='recovery'?'正在重新连接':'连接中');
   const recover=async(id:string,reason:'resize'|'recovery')=>{
    const controller=new AbortController();auditCheck.current=controller;
-   setBusy(false);setState(reason==='resize'?'正在调整远端分辨率':'连接中断，正在检查会话');
+   const checking=reason==='resize'?'正在调整远端分辨率':'连接中断，正在检查会话';
+   setBusy(false);setState(checking);
    try{
     const allowed=await canReopenRDP(async()=>{
+     setState(checking);
      try{return (await requests.get<{rdpReconnect:RDPDisposition}>(`/sessions/${id}`,{errorMode:'local'})).rdpReconnect}
      catch(e){if(transientRequest(e))return 'wait';throw e}
-    },controller.signal);
+    },controller.signal,{network:window,onOffline:()=>setState('网络已断开，等待恢复')});
     if(!current())return;
     if(!allowed){setState('已断开');return}
     if(reason==='resize'){connect('resize',selected,id);return}
     const delay=rdpRetryDelay(retries.current);
     if(delay===undefined){setState('自动重连已停止');setError('多次连接未能恢复，请点击“重连”再试。');return}
-    retries.current++;
-    setState(`连接中断，${delay/1000} 秒后自动重连（第 ${retries.current} 次）`);
-    retryTimer.current=setTimeout(()=>{if(current())connect('recovery',selected,id)},delay);
+    setState(`连接中断，${delay/1000} 秒后自动重连（第 ${retries.current+1} 次）`);
+    retryTimer.current=setTimeout(()=>{
+     if(!current())return;
+     if(!navigator.onLine){void recover(id,'recovery');return}
+     retries.current++;
+     connect('recovery',selected,id);
+    },delay);
    }catch(e){if(current()){setState('已断开');setError((e as Error).message)}}
   };
   const start=async()=>{
