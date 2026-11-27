@@ -1,5 +1,15 @@
 # beta0.12 源码候选
 
+## 项目工作区更新（2026-11-26）
+
+日常 Docker 镜像标签为 `pdr-workspace-ux-20261126`，数据库版本为 158。项目导航可以直接搜索功能。项目概览展示各环境最近一次已核验的发布和当前用户可以处理的审批。发布记录可以追溯到对应计划和目标回执。
+
+在「项目设置 → 项目密钥」可以生成或轮换内部密钥，环境可以分别固定密钥版本。四个教学项目分别演示多组件组版、Windows IIS 配置、生产晋级审批和静态站点发布复盘。[样例重建与空库验证](../../scripts/project-release/examples/README.md)
+
+维护者可以在干净检出中使用上一版日常基础镜像重新构建，对照服务端二进制和完整前端清单的 SHA-256。所需镜像和编译环境见[日常版构建校验脚本](../../scripts/project-release/rebuild-workspace-baseline.py)。
+
+## 一期工作区
+
 本工作区的一期候选使用 schema 147、能力版本 126，交付范围为 Debian 12 amd64 和 Windows 11 专业版 x64 受控试点。项目发布中心采用按运行方式登记的专用能力。运维可设置 `NT_PROJECT_RELEASE_DISABLED=true` 停用项目发布入口。候选包使用独立本地标签，公共镜像发布需另行执行。
 
 制品、手动构建、审批、分平台发布、启停、故障恢复、容量及升级验收见[一期验收记录](../../docs/backend/acceptance/PDR-11-phase-one-acceptance.md)。应用配置、目标预检、日志、回退与试点限制见[操作手册](../../docs/backend/implementation/project-release-phase1-operations.md)。
