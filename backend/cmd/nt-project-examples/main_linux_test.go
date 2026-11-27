@@ -1,18 +1,81 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"puppeteer/backend/internal/application"
 	"puppeteer/backend/internal/modules/identity"
 	"puppeteer/backend/migrations"
 )
+
+type exampleClient struct {
+	t      *testing.T
+	server *httptest.Server
+}
+
+func (c exampleClient) request(method, path string, payload any, want int, out any) {
+	c.t.Helper()
+	var body bytes.Buffer
+	if payload != nil {
+		if err := json.NewEncoder(&body).Encode(payload); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+	req, err := http.NewRequest(method, c.server.URL+path, &body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	req.Header.Set("Origin", "https://examples.test")
+	req.Header.Set("Content-Type", "application/json")
+	res, err := c.server.Client().Do(req)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode != want {
+		c.t.Fatalf("%s %s returned %d, want %d", method, path, res.StatusCode, want)
+	}
+	if out != nil {
+		if err = json.NewDecoder(res.Body).Decode(out); err != nil {
+			c.t.Fatal(err)
+		}
+	}
+}
+
+func (c exampleClient) verifyFileRun(project, plan, run string) {
+	c.t.Helper()
+	base := "/api/projects/" + project
+	type runView struct{ ID, PlanID, State string }
+	var list struct {
+		Items []runView
+		Total int
+	}
+	c.request("GET", base+"/plans/"+plan+"/file-runs", nil, 200, &list)
+	want := runView{run, plan, "succeeded"}
+	if list.Total != 1 || len(list.Items) != 1 || list.Items[0] != want {
+		c.t.Fatal("incorrect project file run history")
+	}
+	var detail struct {
+		runView
+		Events []struct{ FromState, ToState string }
+	}
+	c.request("GET", base+"/file-runs/"+run, nil, 200, &detail)
+	if detail.runView != want || len(detail.Events) != 3 || detail.Events[2].ToState != "succeeded" {
+		c.t.Fatal("incorrect file run detail or event timeline")
+	}
+}
 
 func TestFreshTeachingInstance(t *testing.T) {
 	raw := os.Getenv("NT_EXAMPLES_TEST_DATABASE_URL")
@@ -39,14 +102,25 @@ func TestFreshTeachingInstance(t *testing.T) {
 	}
 	const username = "examples-test-owner"
 	var instance string
-	err = pool.QueryRow(ctx, "UPDATE instance_state SET initialized_at=now(),vault_key_fingerprint=$1 RETURNING instance_id", identity.Digest(string(vault))).Scan(&instance)
+	err = pool.QueryRow(ctx, "UPDATE instance_state SET vault_key_fingerprint=$1 RETURNING instance_id", identity.Digest(string(vault))).Scan(&instance)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = pool.Exec(ctx, "INSERT INTO users(username,nickname,password_hash,type) VALUES($1,$1,'!','admin')", username)
+	mfa := make([]byte, 32)
+	if _, err = rand.Read(mfa); err != nil {
+		t.Fatal(err)
+	}
+	app := application.New(pool, application.Config{EncryptionKey: mfa, VaultKey: vault, SecureCookies: true, AllowedOrigins: []string{"https://examples.test"}})
+	server := httptest.NewTLSServer(app.Handler())
+	defer server.Close()
+	server.Client().Jar, err = cookiejar.New(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	client := exampleClient{t, server}
+	password := "Test!a2" + uuid.NewString()
+	client.request("POST", "/api/setup-user", map[string]string{"username": username, "password": password, "newPassword2": password, "type": "admin", "recording": "enabled", "watermark": "enabled"}, 204, nil)
+	client.request("POST", "/api/login", map[string]string{"username": username, "password": password}, 200, nil)
 	for _, bad := range []struct {
 		instance, owner string
 		key             []byte
@@ -101,5 +175,13 @@ func TestFreshTeachingInstance(t *testing.T) {
        AND (SELECT count(*) FROM release_units WHERE mode='iis-static')=1`).Scan(&correct)
 	if err != nil || !correct {
 		t.Fatalf("example content does not match the lessons: %v", err)
+	}
+	for _, slug := range []string{reviewSlug, staticSlug} {
+		var project, plan, run string
+		err = pool.QueryRow(ctx, `SELECT p.id,r.plan_id,r.id FROM release_projects p JOIN release_file_runs r ON r.project_id=p.id WHERE p.slug=$1`, slug).Scan(&project, &plan, &run)
+		if err != nil {
+			t.Fatal(err)
+		}
+		client.verifyFileRun(project, plan, run)
 	}
 }

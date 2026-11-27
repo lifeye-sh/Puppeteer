@@ -100,7 +100,8 @@ func (f fixture) rehearsal(plan rel.ReleasePlanDetail, data []byte, artifact rel
 	runner := f.id("INSERT INTO agent_gateway_configs(registration_id,name,credential_hash,os,arch,version,network_scope,revoked_at) VALUES($1,$2,$3,'linux','amd64','teaching-local','[]',now()) RETURNING id", reg, "样例临时执行器（已结束）", uuid.NewString())
 	owner := projectfilejob.Owner{ProjectID: f.project, UnitID: plan.UnitID, TargetID: asset, RunnerID: runner}
 	take(projectfilejob.Init(f.ctx, root, owner))
-	now := time.Now().UTC()
+	// The store binds issuedAt and deadline exactly to PostgreSQL microsecond timestamps.
+	now := time.Now().UTC().Truncate(time.Microsecond)
 	b := projectrunner.Binding{Protocol: projectrunner.FileProtocol, RequestID: uuid.NewString(), ProjectID: f.project, PlanID: plan.ID, PlanSHA256: plan.SnapshotSHA256, RunID: uuid.NewString(), TargetID: asset, StepID: uuid.NewString(), ActorID: f.owner, RunnerID: runner, LeaseEpoch: 1}
 	req := projectrunner.FileRequest{Binding: b, UnitID: plan.UnitID, Operation: projectrunner.ApplyFiles, Platform: projectrunner.Platform{OS: "linux", Architecture: "amd64"}, ArtifactSHA256: artifact.SHA256, ArtifactSize: int64(len(data)), RetainVersions: 3, IssuedAt: now, Deadline: now.Add(3 * time.Minute)}
 	digest := take(req.Digest())
@@ -112,7 +113,7 @@ func (f fixture) rehearsal(plan rel.ReleasePlanDetail, data []byte, artifact rel
 		panic("teaching rehearsal did not complete")
 	}
 	f.exec("INSERT INTO release_file_instances(project_id,unit_id,asset_id,runner_id,revision,lease_epoch) VALUES($1,$2,$3,$4,1,1)", f.project, plan.UnitID, asset, runner)
-	f.exec("INSERT INTO release_file_runs(id,project_id,unit_id,asset_id,plan_id,actor_id,idempotency_key,snapshot_sha256,request_id,step_id,state,claim_token,request,request_sha256,receipt,created_at,started_at,deadline,ended_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'succeeded',$11,$12,$13,$14,$15,$16,$17,$18)", b.RunID, f.project, plan.UnitID, asset, plan.ID, f.owner, uuid.NewString(), plan.SnapshotSHA256, b.RequestID, b.StepID, uuid.NewString(), take(json.Marshal(req)), digest, take(json.Marshal(receipt)), now, receipt.StartedAt, req.Deadline, receipt.FinishedAt)
+	f.exec("INSERT INTO release_file_runs(id,project_id,unit_id,asset_id,plan_id,actor_id,idempotency_key,snapshot_sha256,request_id,step_id,state,claim_token,request,request_sha256,receipt,created_at,started_at,deadline,ended_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'succeeded',$11,$12,$13,$14,$15,$16,$17,$18)", b.RunID, f.project, plan.UnitID, asset, plan.ID, f.owner, uuid.NewString(), plan.SnapshotSHA256, b.RequestID, b.StepID, uuid.NewString(), take(json.Marshal(req)), digest, take(json.Marshal(receipt)), now, req.IssuedAt, req.Deadline, receipt.FinishedAt)
 	f.exec("INSERT INTO release_file_events(run_id,from_state,to_state,reason,created_at) VALUES($1,'','queued','',$2),($1,'queued','running','',$3),($1,'running','succeeded','',$4)", b.RunID, now, receipt.StartedAt, receipt.FinishedAt)
 	return b.RunID
 }
