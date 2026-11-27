@@ -19,4 +19,5 @@ backend/internal/platform/systemupdate/trust.json -text
 # Vite copies public files verbatim into the signed frontend inventory.
 public/** -text
 index.html -text
-src/assets/os/mikrotik.svg -text
+# This JSX embeds a multiline SVG path whose original line endings are emitted.
+src/pages/access/BrowserPage.tsx text eol=crlf
