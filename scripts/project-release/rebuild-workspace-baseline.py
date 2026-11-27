@@ -53,7 +53,16 @@ def build_server(context, args):
     return build_image(context, SERVER_BASE, "COPY --chmod=755 server nt /app/")
 
 def build_web(context):
-    subprocess.run(["node", "scripts/frontend-release.mjs", "build"], cwd=ROOT, check=True)
+    # Tailwind skips CSS sources in its automatic candidate scan. Expose just
+    # this release's retired utilities for the duration of the clean build.
+    sheet = Path(__file__).with_name("baselines")/"workspace-20261126.css"
+    candidates = re.findall(r'^@source inline\("([^"]+)"\);$', sheet.read_text(encoding="utf8"), re.M)
+    with tempfile.NamedTemporaryFile(dir=ROOT/"src", suffix=".html", mode="w", encoding="utf8", delete=False) as hint:
+        hint.write("\n".join(candidates))
+    try:
+        subprocess.run(["node", "scripts/frontend-release.mjs", "build"], cwd=ROOT, check=True)
+    finally:
+        Path(hint.name).unlink()
     destination = context/"frontend"
     shutil.copytree(ROOT/"dist/production", destination)
     manifest_file = destination/"release-manifest.json"
