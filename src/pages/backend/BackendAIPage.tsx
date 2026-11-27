@@ -69,13 +69,13 @@ function Profiles(){
  </Space>;
 }
 
-export default function BackendAIPage({embedded=false}:{embedded?:boolean}){
+export default function BackendAIPage({embedded=false,initialScope,initialText=''}:{embedded?:boolean;initialScope?:AIScope;initialText?:string}){
  const [showHistory,setShowHistory]=useState(false);const [connection,setConnection]=useState('未连接');const [panel,setPanel]=useState(''),[summary,setSummary]=useState('');
  const {account,capabilities}=useBackendRuntime();const execution=aiExecutionState(capabilities.features);const cache=useQueryClient();
- const selectionKey='nt-ai-conversation:'+account.id;
- const [selected,setSelected]=useState(()=>{try{return sessionStorage.getItem(selectionKey)||''}catch{return ''}}),[profile,setProfile]=useState<string>(),[text,setText]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[config,setConfig]=useState(false);
+ const selectionKey='nt-ai-conversation:'+account.id+(initialScope?':'+initialScope.contextType+':'+initialScope.contextId:'');
+ const [selected,setSelected]=useState(()=>{try{return sessionStorage.getItem(selectionKey)||''}catch{return ''}}),[profile,setProfile]=useState<string>(),[text,setText]=useState(initialText),[error,setError]=useState(''),[busy,setBusy]=useState(false),[config,setConfig]=useState(false);
  const [live,setLive]=useState<{conversation:string;turn:Turn}>();const [stopping,setStopping]=useState(false);const stream=useRef<AbortController|null>(null);
- const [scope,setScope]=useState<AIScope>({contextType:'',contextId:''}),[contextDigest,setContextDigest]=useState('');
+ const [scope,setScope]=useState<AIScope>(initialScope??{contextType:'',contextId:''}),[contextDigest,setContextDigest]=useState('');
  const messages=useRef<HTMLDivElement>(null),followLatest=useRef(true);
  useEffect(()=>{try{if(selected)sessionStorage.setItem(selectionKey,selected);else sessionStorage.removeItem(selectionKey)}catch{/* Storage can be unavailable in private browsing. */}},[selected,selectionKey]);
  useEffect(()=>()=>stream.current?.abort(),[]);
@@ -84,6 +84,7 @@ export default function BackendAIPage({embedded=false}:{embedded?:boolean}){
  const status=useQuery({queryKey:['ai-status'],queryFn:()=>requests.get<Settings>('/ai/status',opts)});
  const profiles=useQuery({queryKey:['ai-profiles'],queryFn:()=>requests.get<Profile[]>('/ai/profiles',opts)});
  const conversations=useQuery({queryKey:['ai-conversations'],queryFn:()=>requests.get<Conversation[]>('/ai/conversations',opts)});
+ const visibleConversations=conversations.data?.filter(c=>!initialScope||(c.contextType===initialScope.contextType&&c.contextId===initialScope.contextId));
  const history=useQuery({queryKey:['ai-conversation',selected],enabled:!!selected,queryFn:()=>requests.get<{conversation:Conversation;turns:Turn[]}>('/ai/conversations/'+selected,opts),refetchInterval:query=>query.state.data?.turns.some(t=>(t.state==='running'||t.state==='queued'))?2000:false});
  const chosenScope=selected?(history.data?.conversation||conversations.data?.find(c=>c.id===selected)||scope):scope;
  const contextReady=!chosenScope.contextType||!!contextDigest;
@@ -124,18 +125,18 @@ export default function BackendAIPage({embedded=false}:{embedded?:boolean}){
  return <section className={(embedded?`nt-ai-embedded ${showHistory?'show-history':''}`:'nt-page')+' nt-ai-density-'+(preferences.data?.displayLevel||'standard')}>
   <div className="nt-ai-heading">{embedded?<Space><Button size="small" onClick={()=>setShowHistory(v=>!v)}>{showHistory?'收起历史':'历史对话'}</Button><Button size="small" disabled={busy} onClick={()=>{setSelected('');setText('');draft.current=null;setError('')}}>新对话</Button></Space>:<div><Typography.Title level={3} style={{margin:0}}>AI 助手</Typography.Title><Typography.Text type="secondary">运维咨询与个人对话历史</Typography.Text></div>}{account.actions?.includes('identity.manage')&&<Button size={embedded?'small':'middle'} onClick={()=>setConfig(true)}>模型与开关</Button>}</div>
   <Space wrap><Button size="small" onClick={()=>setPanel('usage')}>用量与费用</Button><Button size="small" onClick={()=>setPanel('preferences')}>个人偏好</Button>{selected&&turns.length>0&&<Button size="small" disabled={busy||active} onClick={()=>{setSummary(history.data?.conversation.summary||'');setPanel('compact')}}>整理上下文摘要</Button>}</Space>
-  <Alert type="info" showIcon title="支持问答、上下文分析和逐项审批的工具操作。请勿输入密码及密钥；工具结果不会自动发送给模型。"/>
+  <Alert type="info" showIcon title={chosenScope.contextType==='project-unit'?'此对话用于生成发布草稿，执行工具已禁用。请勿在问题中输入密码或密钥。':'支持问答、上下文分析和逐项审批的工具操作。请勿输入密码及密钥；工具结果不会自动发送给模型。'}/>
   {!execution.allowed&&<Alert type="warning" showIcon title={execution.message}/>}
   {!status.isLoading&&!status.data?.enabled&&<Alert type="warning" title="AI 对话尚未启用，历史记录仍可查看。"/>}
   {(error||status.error||profiles.error||conversations.error||history.error)&&<Alert type="error" closable onClose={()=>setError('')} title={error||status.error?.message||profiles.error?.message||conversations.error?.message||history.error?.message}/>}
   <div className="nt-ai-layout">
    <Card className="nt-ai-history-card" size="small" title="我的对话" extra={<Button size="small" disabled={busy} onClick={()=>{setSelected('');setText('');draft.current=null;setError('')}}>新对话</Button>}>
-    <div className="nt-ai-history">{conversations.data?.length?conversations.data.map(c=><div key={c.id} className={'nt-ai-history-row '+(selected===c.id?'selected':'')}><Button type="text" disabled={busy} title={c.title} onClick={()=>{setSelected(c.id);setText('');draft.current=null;setError('')}}>{c.title}</Button><Popconfirm title="删除该对话和消息？" onConfirm={()=>remove(c.id)}><Button type="text" danger disabled={busy||(selected===c.id&&active)} aria-label={'删除对话 '+c.title}>×</Button></Popconfirm></div>):<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无对话"/>}</div>
+    <div className="nt-ai-history">{visibleConversations?.length?visibleConversations.map(c=><div key={c.id} className={'nt-ai-history-row '+(selected===c.id?'selected':'')}><Button type="text" disabled={busy} title={c.title} onClick={()=>{setSelected(c.id);setText('');draft.current=null;setError('')}}>{c.title}</Button><Popconfirm title="删除该对话和消息？" onConfirm={()=>remove(c.id)}><Button type="text" danger disabled={busy||(selected===c.id&&active)} aria-label={'删除对话 '+c.title}>×</Button></Popconfirm></div>):<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无对话"/>}</div>
    </Card>
    <Card className="nt-ai-chat" title={history.data?.conversation.title||'开始新对话'} extra={!selected&&<Select aria-label="选择模型" style={{width:220}} placeholder="选择模型" value={profile||preferences.data?.defaultProfileId||profiles.data?.[0]?.id} onChange={setProfile} options={profiles.data?.map(p=>({value:p.id,label:p.name+' · '+p.model}))}/>}>
     <div ref={messages} className="nt-ai-messages" aria-live="polite" onScroll={e=>{const el=e.currentTarget;followLatest.current=el.scrollHeight-el.scrollTop-el.clientHeight<80}}>{turns.map(t=><article key={t.id} className="nt-ai-turn"><Typography.Text strong>我</Typography.Text><p>{t.prompt}</p><Typography.Text strong>AI · {t.model}</Typography.Text><Tag style={{marginLeft:8}}>{states[t.state]||t.state}</Tag>{t.output?<p>{t.output}</p>:<p className="nt-ai-muted">{reasons[t.reason]||((t.state==='running'||t.state==='queued')?'模型正在生成回复…':'')}</p>}{t.reason&&t.output&&<p className="nt-ai-muted">{reasons[t.reason]||'响应未完整结束'}</p>}{t.state==='succeeded'&&preferences.data?.displayLevel!=='compact'&&<Typography.Text type="secondary">输入 {t.promptTokens} / 输出 {t.completionTokens} Token（服务方返回值）</Typography.Text>}{!active&&!busy&&<Button size="small" type="link" onClick={()=>void historyAction('branch',t.id)}>从此处分支</Button>}{preferences.data?.displayLevel==='detailed'&&<Typography.Paragraph type="secondary">{t.id} · {new Date(t.createdAt).toLocaleString()}</Typography.Paragraph>}</article>)}{!turns.length&&!busy&&<Empty description="输入问题开始对话" image={Empty.PRESENTED_IMAGE_SIMPLE}/>}</div>
-    {selected&&(chosenScope.contextType||account.type==='admin')&&<AITools conversation={selected} turns={turns} showSnippets={preferences.data?.includeCommandSnippets??false} onCopy={value=>{if(new TextEncoder().encode(value).length>8000){setError('工具结果超过问题长度上限，请在详情中手动选取需要的片段。');return}setText(value)}}/>}
-    <AIContextChooser scope={chosenScope} onChange={setScope} locked={!!selected} disabled={busy||active} digest={contextDigest} onConfirm={setContextDigest}/>
+    {selected&&chosenScope.contextType!=='project-unit'&&(chosenScope.contextType||account.type==='admin')&&<AITools conversation={selected} turns={turns} showSnippets={preferences.data?.includeCommandSnippets??false} onCopy={value=>{if(new TextEncoder().encode(value).length>8000){setError('工具结果超过问题长度上限，请在详情中手动选取需要的片段。');return}setText(value)}}/>}
+    <AIContextChooser scope={chosenScope} onChange={setScope} locked={!!selected||!!initialScope} disabled={busy||active} digest={contextDigest} onConfirm={setContextDigest}/>
     <Input.TextArea aria-label="输入问题" value={text} onChange={e=>setText(e.target.value)} disabled={busy||active} autoSize={{minRows:3,maxRows:6}} maxLength={8000} placeholder="描述你的问题。Ctrl + Enter 发送" onKeyDown={e=>{if(e.key==='Enter'&&e.ctrlKey&&!active&&execution.allowed&&status.data?.enabled){e.preventDefault();void send()}}}/>
     <div className="nt-ai-send"><Typography.Text type="secondary">后台生成，刷新可恢复进度{selected?' · '+connection:''}</Typography.Text>{active?<Button danger loading={stopping} disabled={activeTurn?.cancelRequested} onClick={()=>void stop()}>{activeTurn?.cancelRequested?'正在停止…':'停止生成'}</Button>:<Button type="primary" loading={busy} disabled={!execution.allowed||!status.data?.enabled||!text.trim()||!contextReady} onClick={()=>void send()}>发送</Button>}</div>
    </Card>

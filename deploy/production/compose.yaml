@@ -28,6 +28,7 @@ services:
       NT_DATABASE_NETWORK: private-container
       NT_MFA_KEY_FILE: /run/secrets/mfa_key
       NT_VAULT_KEY_FILE: /run/secrets/vault_key
+      NT_PROJECT_RELEASE_DISABLED: ${NT_PROJECT_RELEASE_DISABLED:-false}
       NT_ALLOWED_ORIGINS: ${PUPPETEER_ORIGIN:?Set the public HTTPS origin}
       NT_ALLOW_REQUEST_ORIGIN: ${PUPPETEER_ALLOW_REQUEST_ORIGIN:-true}
       NT_BACKUP_DIRECTORY: /var/lib/puppeteer/backups

@@ -17,6 +17,7 @@ func (a *App) routesR06(handle func(string, func(http.ResponseWriter, *http.Requ
 	a.routesGroups(handle)
 	a.routesProxies(handle)
 	a.routesAgentOperations(handle)
+	a.routesAgentProbeBinding(handle)
 	handle("GET /api/admin/agent-binary/linux-amd64", func(w http.ResponseWriter, r *http.Request) error {
 		if _, e := a.require(r, "identity.manage"); e != nil {
 			return e

@@ -12,6 +12,9 @@ const byId = new Map(modules.map(module => [module.id, module]));
 const usage = JSON.parse(await fs.readFile(path.join(base, 'usage-requirements.json'), 'utf8'));
 const sourceReview = JSON.parse(await fs.readFile(path.join(base, 'usage-docs-sources.json'), 'utf8'));
 const propertyCatalog = JSON.parse(await fs.readFile(path.join(base, 'system-property-catalog.json'), 'utf8'));
+// This catalog records implementation-owned defaults, including compatibility
+// decisions. Its declared local source replaces the retired officialDefault field.
+await fs.access(path.resolve(base, propertyCatalog.source));
 const sources = new Map(sourceReview.sources.map(source => [source.id, source]));
 assert.equal(sources.size, sourceReview.sources.length, 'Duplicate usage source ID');
 assert.equal(new Set(usage.requirements.map(r => r.id)).size, usage.requirements.length, 'Duplicate usage requirement');
@@ -36,9 +39,9 @@ for (const property of propertyCatalog.properties) {
   assert(byId.has(property.owner), 'Unknown property owner: '+property.key);
   assert(property.internalType && property.validation && property.defaultSource, 'Incomplete property design: '+property.key);
   assert(Object.hasOwn(property, 'proposedDefault'), 'Missing proposed default: '+property.key);
-  assert(effects.has(property.effect), 'Invalid property effect: '+property.key);
+  assert(effects.has(property.effect.split(';', 1)[0].trim()), 'Invalid property effect: '+property.key);
   assert(['read-only','read-write'].includes(property.access), 'Invalid property access: '+property.key);
-  assert(property.officialDefault, 'Missing official default provenance: '+property.key);
+  assert(typeof property.defaultSource === 'string' && property.defaultSource.trim(), 'Missing default provenance: '+property.key);
   if (property.internalType === 'bool') assert.equal(typeof property.proposedDefault, 'boolean', property.key);
   if (property.internalType === 'int') assert(Number.isSafeInteger(property.proposedDefault), property.key);
   if (property.internalType === 'float') assert(Number.isFinite(property.proposedDefault), property.key);
@@ -68,6 +71,10 @@ const model = await fs.readFile(path.join(base, 'data-model.md'),'utf8');
 const existingTables = [...model.matchAll(/^\| ([a-z][a-z0-9_]*) \|/gm)].map(match=>match[1]);
 for (const table of existingTables) assert(owners.has(table),'Missing owner: '+table);
 for (const table of owners.keys()) assert(existingTables.includes(table),'Unknown logical table: '+table);
+if (process.argv.includes('--check')) {
+  console.log(JSON.stringify({modules: modules.length, tables: owners.size, checked: true}));
+  process.exit(0);
+}
 const slices = {
   F00:['事务、迁移、outbox/jobs、存储与测试底座','按实际负载增加扩展适配器'],
   M01:['本地登录、用户部门、会话、基础 MFA 与 API Key','W3 完善 Passkey；W4 外部身份与 OIDC 提供方'],
@@ -87,7 +94,8 @@ const slices = {
   M15:['基础仪表盘、健康指标、告警与受控诊断','随新协议注册聚合指标与告警规则'],
   M16:['可验证的手动备份与隔离恢复','W3 定时、异地复制；生产部署前完成恢复演练'],
   M17:['模型/对话、只读工具、去重和用量控制','W4 经审批的写工具、取消、故障恢复和预算控制'],
-  M18:['初始化状态、设置注册、品牌、能力门控与 CLI 骨架','随业务增加配置 schema、节点 ACK 和领域 CLI；103 个文档键逐项接入']
+  M18:['初始化状态、设置注册、品牌、能力门控与 CLI 骨架','随业务增加配置 schema、节点 ACK 和领域 CLI；103 个文档键逐项接入'],
+  M19:['项目、成员、组件、环境、部署单元、目标资产、变量/密钥、启动参数与健康检查定义、ZIP 制品管理、单元固定引用、PE/ELF 头检查、不可变版本组合、单元计划快照、控制面预检报告与内部探测运行持久化，版本检查和事务审计','按 PDR 计划接入服务/IIS 专用配置、环境级授权、完整预检、完整 ABI/运行时校验、审批、执行编排与跨平台执行']
 };
 const bullet = items => items.map(item=>'- '+item).join('\n');
 const moduleLink = module => `[${module.id} ${module.name}](modules/${module.id}-${module.key}.md)`;

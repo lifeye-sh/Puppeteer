@@ -9,9 +9,10 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"puppeteer/backend/internal/platform/netproxy"
 	"os"
+	"puppeteer/backend/internal/platform/netproxy"
 	"regexp"
+	"runtime"
 	"strings"
 )
 
@@ -19,6 +20,12 @@ type headerTransport struct {
 	base    http.RoundTripper
 	host    string
 	headers map[string]string
+}
+
+func (t headerTransport) CloseIdleConnections() {
+	if closer, ok := t.base.(interface{ CloseIdleConnections() }); ok {
+		closer.CloseIdleConnections()
+	}
 }
 
 func (t headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -62,6 +69,16 @@ func (c Config) Client() (*http.Client, error) {
 		}
 	}
 	tc := &tls.Config{MinVersion: tls.VersionTLS12}
+	if c.WindowsServiceCA != "" {
+		if runtime.GOOS != "windows" || len(c.WindowsServiceCA) > 12<<10 || c.CAFile != "" || c.AllowInsecureDevelopment {
+			return nil, errors.New("invalid Windows service trust configuration")
+		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM([]byte(c.WindowsServiceCA)) {
+			return nil, errors.New("invalid Windows service CA")
+		}
+		tc.RootCAs = pool
+	}
 	if c.CAFile != "" {
 		b, e := os.ReadFile(c.CAFile)
 		if e != nil {

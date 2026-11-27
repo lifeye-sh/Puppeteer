@@ -175,6 +175,35 @@ func (k RecoveryBundle) Verify(ctx context.Context, c *pgx.Conn) error {
 			return e
 		}
 	}
+	var hasProjectSecrets bool
+	if e := c.QueryRow(ctx, `SELECT to_regclass('release_project_secret_versions') IS NOT NULL`).Scan(&hasProjectSecrets); e != nil {
+		return e
+	}
+	if hasProjectSecrets {
+		rows, e := c.Query(ctx, `SELECT 'project-secret:'||project_id::text||':'||secret_id::text||':'||version::text,sealed FROM release_project_secret_versions`)
+		if e != nil {
+			return e
+		}
+		for rows.Next() {
+			var aad string
+			var sealed []byte
+			if e = rows.Scan(&aad, &sealed); e != nil {
+				rows.Close()
+				return e
+			}
+			plain, err := secretbox.Open(vault, sealed, aad)
+			clear(plain)
+			if err != nil {
+				rows.Close()
+				return errors.New("project secret decryption verification failed")
+			}
+		}
+		e = rows.Err()
+		rows.Close()
+		if e != nil {
+			return e
+		}
+	}
 	if e := c.QueryRow(ctx, `SELECT to_regclass('ai_profiles') IS NOT NULL`).Scan(&hasAI); e != nil {
 		return e
 	}

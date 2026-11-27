@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"io"
 	"log"
-	"math/rand/v2"
 	"net/http"
-	"puppeteer/backend/internal/agent"
-	"puppeteer/backend/internal/agentupdate"
-	"puppeteer/backend/internal/modules/connectivity"
 	"os"
 	"os/signal"
+	"puppeteer/backend/internal/agent"
+	"puppeteer/backend/internal/modules/connectivity"
+	"puppeteer/backend/internal/platform/projecthostprep"
+	"puppeteer/backend/internal/platform/projectssh"
 	"runtime"
 	"strings"
 	"syscall"
@@ -30,21 +30,6 @@ func main() {
 		os.Exit(1)
 	}
 }
-func readPrivate(path string) ([]byte, error) {
-	f, e := os.Open(path)
-	if e != nil {
-		return nil, e
-	}
-	defer f.Close()
-	info, e := f.Stat()
-	if e != nil {
-		return nil, e
-	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 || info.Size() > 16384 {
-		return nil, errors.New("credential file must be regular, max 16 KiB, mode 0600 or stricter")
-	}
-	return io.ReadAll(io.LimitReader(f, 16385))
-}
 func run() error {
 	endpoint := flag.String("endpoint", "", "HTTPS backend origin for enrollment")
 	configPath := flag.String("config", "agent.json", "private device config file")
@@ -54,9 +39,79 @@ func run() error {
 	supervised := flag.Bool("supervise", false, "run managed Linux updater supervisor")
 	healthFile := flag.String("health-file", "", "supervisor health acknowledgement")
 	transportFile := flag.String("transport-config", "", "private initial transport settings for enrollment")
+	initFileUnits := flag.Bool("init-file-units", false, "initialize explicitly configured private file deployment roots locally, then exit")
+	initServiceUnits := flag.Bool("init-service-units", false, "initialize explicitly configured service deployment journals locally, then exit")
+	provisionWindowsUnits := flag.Bool("provision-windows-units", false, "locally provision bound Windows units and pinned wrapper, then exit")
+	wrapperFile := flag.String("wrapper-file", "", "local pinned nt-app-runner.exe distribution for Windows provisioning")
+	windowsServiceAction := flag.String("windows-service", "", "Windows service: enroll, install, status, start, stop, uninstall or SCM-only run")
+	windowsCAFile := flag.String("windows-ca-file", "", "machine-private CA PEM to pin for Windows service enrollment and subsequent connections")
+	serviceRoot := flag.String("service-root", "", `private Windows service directory X:\NT-PDR-Agent`)
+	sshPreflight := flag.Bool("ssh-preflight", false, "read-only Linux project preflight on standard input/output")
+	hostDirectory := flag.String("init-host-preparation-directory", "", "locally create a new protected package-source and receipt directory for shared host preparation")
 	flag.Parse()
+	if *hostDirectory != "" {
+		if flag.NFlag() != 1 || flag.NArg() != 0 {
+			return errors.New("host preparation directory initialization accepts only its local path")
+		}
+		return projecthostprep.InitDirectory(*hostDirectory)
+	}
+	if *sshPreflight {
+		if runtime.GOOS != "linux" || flag.NFlag() != 1 || flag.NArg() != 0 {
+			return errors.New("SSH preflight requires only --ssh-preflight on Linux")
+		}
+		return projectssh.Serve(context.Background(), os.Stdin, os.Stdout)
+	}
+	if *windowsServiceAction == "enroll" {
+		invalid := false
+		flag.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "windows-service", "service-root", "endpoint", "name", "token-file", "windows-ca-file":
+			default:
+				invalid = true
+			}
+		})
+		if invalid || *serviceRoot == "" || *endpoint == "" || *name == "" || *tokenFile == "" || flag.NArg() != 0 {
+			return errors.New("Windows enrollment requires only service-root, endpoint, name and a private token-file")
+		}
+		ctx, done := context.WithTimeout(context.Background(), 30*time.Second)
+		defer done()
+		return windowsServiceEnroll(ctx, *serviceRoot, *endpoint, *name, *tokenFile, *windowsCAFile)
+	}
+	if *windowsCAFile != "" {
+		return errors.New("--windows-ca-file requires Windows service enrollment")
+	}
+	if *windowsServiceAction != "" || *serviceRoot != "" {
+		if *windowsServiceAction == "" || *serviceRoot == "" || *provisionWindowsUnits || *wrapperFile != "" || *tokenFile != "" || *transportFile != "" || *supervised || *initFileUnits || *initServiceUnits || *healthFile != "" || *endpoint != "" || *name != "" || *insecure || flag.NArg() != 0 {
+			return errors.New("Windows service management requires only an action, service root and install config")
+		}
+		if *windowsServiceAction != "install" {
+			invalid := false
+			flag.Visit(func(f *flag.Flag) {
+				if f.Name == "config" {
+					invalid = true
+				}
+			})
+			if invalid {
+				return errors.New("installed Windows service uses only its machine-private config")
+			}
+		}
+		ctx, done := context.WithTimeout(context.Background(), 45*time.Second)
+		defer done()
+		return windowsServiceCommand(ctx, *windowsServiceAction, *serviceRoot, *configPath)
+	}
+	if *provisionWindowsUnits || *wrapperFile != "" {
+		if !*provisionWindowsUnits || *tokenFile != "" || *transportFile != "" || *supervised || *initFileUnits || *initServiceUnits || *healthFile != "" || *endpoint != "" || *name != "" || *insecure || flag.NArg() != 0 {
+			return errors.New("Windows provisioning requires an existing machine config, plus a local distribution for wrapper units")
+		}
+		ctx, done := context.WithTimeout(context.Background(), 2*time.Minute)
+		defer done()
+		return provisionWindowsFromFiles(ctx, *configPath, *wrapperFile)
+	}
+	if (*initFileUnits || *initServiceUnits) && (*tokenFile != "" || *supervised || *transportFile != "" || *initFileUnits && *initServiceUnits) {
+		return errors.New("file unit initialization requires an existing private config and cannot enroll or supervise")
+	}
 	if runtime.GOOS == "windows" {
-		return errors.New("Windows ACL installation is not implemented in this preview; use Linux agent")
+		return errors.New("Windows requires the explicit --windows-service command and a machine-private installation")
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -119,20 +174,8 @@ func run() error {
 		c.AgentID = enrolled.AgentID
 		c.DeviceKey = enrolled.DeviceKey
 		b, _ := json.MarshalIndent(c, "", "  ")
-		f, e := os.OpenFile(*configPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if e != nil {
-			return errors.New("cannot create private config; revoke device and enroll again")
-		}
-		_, e = f.Write(b)
-		if e == nil {
-			e = f.Sync()
-		}
-		closeErr := f.Close()
-		if e != nil {
-			return e
-		}
-		if closeErr != nil {
-			return closeErr
+		if e = createPrivate(*configPath, b); e != nil {
+			return errors.New("cannot save private config; revoke device and enroll again")
 		}
 		log.Print("device registered; private configuration saved")
 	} else {
@@ -147,58 +190,14 @@ func run() error {
 			return e
 		}
 	}
+	if *initFileUnits {
+		return agent.InitFileUnits(ctx, c)
+	}
+	if *initServiceUnits {
+		return agent.InitServiceUnits(ctx, c)
+	}
 	if *supervised {
 		return supervise(ctx, c, *configPath)
 	}
-	c.Managed = *healthFile != ""
-	c.Version = version
-	backoff := time.Second
-	for ctx.Err() == nil {
-		if c.PendingKey != "" {
-			if e := agent.Rotate(ctx, *configPath, &c); e != nil {
-				log.Print("rotation pending; retrying without exposing credentials")
-				select {
-				case <-ctx.Done():
-					return nil
-				case <-time.After(5 * time.Second):
-				}
-				continue
-			}
-		}
-		started := time.Now()
-		e := agent.RunConnection(ctx, c, func(epoch int64) {
-			if *healthFile != "" {
-				_ = agentupdate.WriteJSON(*healthFile, map[string]int64{"epoch": epoch})
-			}
-			log.Printf("control channel online, epoch %d (scoped SSH dialing enabled)", epoch)
-		})
-		if errors.Is(e, agent.ErrUpdate) {
-			return nil
-		}
-		if errors.Is(e, agent.ErrRotate) {
-			if e = agent.Rotate(ctx, *configPath, &c); e != nil {
-				log.Print("rotation pending; retrying")
-			}
-			continue
-		}
-		if ctx.Err() != nil {
-			break
-		}
-		if time.Since(started) > time.Minute {
-			backoff = time.Second
-		}
-		log.Printf("control channel disconnected: %v; retrying", e)
-		timer := time.NewTimer(backoff + time.Duration(rand.Int64N(int64(backoff/2)+1)))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return nil
-		case <-timer.C:
-		}
-		backoff *= 2
-		if backoff > 30*time.Second {
-			backoff = 30 * time.Second
-		}
-	}
-	return nil
+	return runAgent(ctx, c, *configPath, *healthFile)
 }

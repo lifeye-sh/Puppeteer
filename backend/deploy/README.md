@@ -2,6 +2,8 @@
 
 交付基线：Linux amd64、自有 nt-agent v1 协议、Go 后端 r06.6。不是官方旧 Agent 的兼容替代程序。Windows 服务和其他 CPU 架构不在本轮交付基线。
 
+Windows 本地注册与服务管理预览见 [Windows Agent 安装手册](WINDOWS-AGENT.md)，其特权生命周期仍需单独验收，不改变上述正式交付基线。
+
 ## 安装
 
 ### 从资产页面选择安装

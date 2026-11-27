@@ -10,20 +10,47 @@ import (
 	"net/http"
 	"puppeteer/backend/internal/modules/connectivity/agentwire"
 	"puppeteer/backend/internal/platform/fault"
+	"puppeteer/backend/internal/platform/projectrunner"
+	"puppeteer/backend/internal/platform/projecthostprep"
+	"puppeteer/backend/internal/platform/projectservicejob"
+	"puppeteer/backend/internal/platform/projectwindowsjob"
 	"strings"
 	"sync"
 	"time"
 )
 
 type agentChannel struct {
-	epoch   int64
-	cancel  context.CancelFunc
-	mux     *yamux.Session
-	ready   bool
-	control *yamux.Stream
-	writeMu sync.Mutex
-	dial    bool
-	slots   chan struct{}
+	hostPreparations             []projecthostprep.Scope
+	windowsOutput                bool
+	windowsOperations            bool
+	windowsRuntime               bool
+	windowsPreparationRecovery   bool
+	windowsRetention             bool
+	windowsExecutionUnits        map[string]projectwindowsjob.Scope
+	windowsServiceUnits          map[string]projectwindowsjob.Scope
+	serviceEnvironment           bool
+	serviceLogs                  bool
+	servicePreflight             bool
+	serviceRetention             bool
+	serviceOperationRecovery     bool
+	serviceOperation             bool
+	serviceRuntime               bool
+	serviceStateDirectory        bool
+	serviceUnits                 map[string]projectservicejob.Scope
+	fileUnits                    map[string]projectrunner.FileUnitCapability
+	fileSlots                    chan struct{}
+	probe                        bool
+	probeAssetID, credentialHash string
+	probePlatform                projectrunner.Platform
+	probeSlots                   chan struct{}
+	epoch                        int64
+	cancel                       context.CancelFunc
+	mux                          *yamux.Session
+	ready                        bool
+	control                      *yamux.Stream
+	writeMu                      sync.Mutex
+	dial                         bool
+	slots                        chan struct{}
 }
 type agentChannels struct {
 	mu       sync.Mutex
@@ -109,7 +136,7 @@ func (s *Service) ServeAgent(w http.ResponseWriter, r *http.Request, key string)
 		return nil
 	}
 	defer mux.Close()
-	ch := &agentChannel{epoch: epoch, cancel: cancel, mux: mux, slots: make(chan struct{}, 64)}
+	ch := &agentChannel{epoch: epoch, cancel: cancel, mux: mux, slots: make(chan struct{}, 64), probeSlots: make(chan struct{}, 4), fileSlots: make(chan struct{}, 2), credentialHash: deviceDigest(key)}
 	s.agents.mu.Lock()
 	if s.agents.stopping || (s.agents.active[id] != nil && s.agents.active[id].epoch >= epoch) {
 		s.agents.mu.Unlock()
@@ -177,15 +204,125 @@ func (s *Service) ServeAgent(w http.ResponseWriter, r *http.Request, key string)
 		return nil
 	}
 	var capabilities struct {
-		Capabilities     []string `json:"capabilities"`
-		HeartbeatSeconds int      `json:"heartbeatSeconds"`
-		Version          string   `json:"version"`
+		HostPreparations      []projecthostprep.Scope `json:"hostPreparations"`
+		WindowsExecutionUnits []projectwindowsjob.Scope          `json:"windowsExecutionUnits"`
+		WindowsServiceUnits   []projectwindowsjob.Scope          `json:"windowsServiceUnits"`
+		ServiceUnits          []projectservicejob.Scope          `json:"serviceUnits"`
+		FileUnits             []projectrunner.FileUnitCapability `json:"fileUnits"`
+		ProbeAssetID          string                             `json:"probeAssetId"`
+		ProbePlatform         projectrunner.Platform             `json:"probePlatform"`
+		Capabilities          []string                           `json:"capabilities"`
+		HeartbeatSeconds      int                                `json:"heartbeatSeconds"`
+		Version               string                             `json:"version"`
 	}
 	_ = json.Unmarshal(hello.Payload, &capabilities)
+	filesRequested := false
+	servicesRequested := false
+	windowsRequested := false
+	windowsExecutionRequested := false
 	for _, capability := range capabilities.Capabilities {
+		if capability == projectwindowsjob.OutputStream {
+			ch.windowsOutput = true
+		}
+		if capability == projectwindowsjob.OperationStream {
+			ch.windowsOperations = true
+		}
+		if capability == projectwindowsjob.ExecutionRuntimeStream {
+			ch.windowsRuntime = true
+		}
+		if capability == projectwindowsjob.RetentionCapability {
+			ch.windowsRetention = true
+		}
+		if capability == projectwindowsjob.PreparationRecoveryCapability {
+			ch.windowsPreparationRecovery = true
+		}
+		if capability == projectwindowsjob.ExecutionStream {
+			windowsExecutionRequested = true
+		}
+		if capability == projectwindowsjob.PreparationStream {
+			windowsRequested = true
+		}
+		if capability == projectservicejob.PreflightStream {
+			ch.servicePreflight = true
+		}
+		if capability == projectservicejob.LogsStream {
+			ch.serviceLogs = true
+		}
+		if capability == projectservicejob.EnvironmentCapability {
+			ch.serviceEnvironment = true
+		}
+		if capability == projectservicejob.RetentionCapability {
+			ch.serviceRetention = true
+		}
+		if capability == projectservicejob.OperationResolveStream {
+			ch.serviceOperationRecovery = true
+		}
+		if capability == projectservicejob.OperationStream {
+			ch.serviceOperation = true
+		}
+		if capability == projectservicejob.RuntimeStream {
+			ch.serviceRuntime = true
+		}
+		if capability == projectservicejob.StateDirectoryCapability {
+			ch.serviceStateDirectory = true
+		}
+		if capability == projectservicejob.Stream {
+			servicesRequested = true
+		}
+		if capability == projectrunner.FileStream {
+			filesRequested = true
+		}
 		if capability == "dial.v1" {
 			ch.dial = true
 		}
+		if capability == projectrunner.ProbeStream {
+			var bound string
+			var platform projectrunner.Platform
+			if !probeID(capabilities.ProbeAssetID) || s.db.Row(ctx, `SELECT g.probe_asset_id,g.os,g.arch FROM agent_gateway_configs g JOIN resource_registry r ON r.id=g.probe_asset_id WHERE g.id=$1 AND g.connection_epoch=$2 AND g.revoked_at IS NULL AND r.enabled AND r.deleted_at IS NULL AND r.version=g.probe_asset_version`, id, epoch).Scan(&bound, &platform.OS, &platform.Architecture) != nil || bound != capabilities.ProbeAssetID || platform != capabilities.ProbePlatform {
+				return nil
+			}
+			ch.probe, ch.probeAssetID, ch.probePlatform = true, bound, platform
+		}
+	}
+	if len(capabilities.HostPreparations)>16 || len(capabilities.HostPreparations)>0&&!ch.probe {return nil}
+	seenHost:=map[string]bool{}
+	for _,scope:=range capabilities.HostPreparations{
+		k:=scope.Digest()
+		if !scope.Valid(ch.probePlatform.OS)||seenHost[k]{return nil}
+		seenHost[k]=true; ch.hostPreparations=append(ch.hostPreparations,scope)
+	}
+	if filesRequested {
+		if !ch.probe || (ch.probePlatform.OS != "linux" && ch.probePlatform.OS != "windows") || len(capabilities.FileUnits) == 0 || len(capabilities.FileUnits) > 16 {
+			return nil
+		}
+		ch.fileUnits = map[string]projectrunner.FileUnitCapability{}
+		for _, u := range capabilities.FileUnits {
+			if !u.Valid() || (ch.probePlatform.OS == "windows") != (u.IISScopeSHA256 != "") || ch.fileUnits[u.UnitID].UnitID != "" {
+				return nil
+			}
+			ch.fileUnits[u.UnitID] = u
+		}
+	}
+	if servicesRequested {
+		if !ch.probe || ch.probePlatform.OS != "linux" || len(capabilities.ServiceUnits) == 0 || len(capabilities.ServiceUnits) > 16 {
+			return nil
+		}
+		ch.serviceUnits = map[string]projectservicejob.Scope{}
+		for _, u := range capabilities.ServiceUnits {
+			if u.Validate() != nil || u.Owner.TargetID != ch.probeAssetID || u.Owner.RunnerID != id || ch.serviceUnits[u.Owner.UnitID].Owner.UnitID != "" || ch.fileUnits[u.Owner.UnitID].UnitID != "" {
+				return nil
+			}
+			ch.serviceUnits[u.Owner.UnitID] = u
+		}
+	}
+	if (ch.serviceEnvironment || ch.serviceLogs || ch.servicePreflight || ch.serviceRetention || ch.serviceStateDirectory || ch.serviceRuntime || ch.serviceOperation || ch.serviceOperationRecovery) && !servicesRequested {
+		return nil
+	}
+	if err := ch.registerWindowsServiceUnits(id, windowsRequested, capabilities.WindowsServiceUnits); err != nil {
+		return nil
+	}
+	if err := ch.registerWindowsExecutionUnits(windowsExecutionRequested, capabilities.WindowsExecutionUnits); err != nil {
+		return nil
 	}
 	if len(capabilities.Version) > 100 {
 		return nil
@@ -239,6 +376,7 @@ func (s *Service) ServeAgent(w http.ResponseWriter, r *http.Request, key string)
 		if msg.Type == "drain" {
 			s.agents.mu.Lock()
 			ch.dial = false
+			ch.probe = false
 			s.agents.mu.Unlock()
 			continue
 		}

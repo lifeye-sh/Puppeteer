@@ -48,6 +48,11 @@
 - NodeRegistry.ReserveCapacity/Drain
 - AgentConfig.Validate
 - AgentRelease.Check/Download
+- AgentProbe.BindProbeAsset
+- AgentProbe.AgentProbeBinding
+- AgentProbe.ResolveAgentProbe
+- AgentProbe.CheckAgentProbe
+- AgentProbe.ProbeHost
 
 这些是待实现的端口草案，不是已完成的 Go API。请求类型、错误、幂等键和授权前置条件必须在编码前补齐。
 
@@ -57,6 +62,7 @@
 - GatewayRevoked
 - DialPlanChanged
 - NodeDraining
+- agent.probe.binding.changed
 
 事件 payload 仅包含必要 ID、revision、状态与脱敏信息。消费者不得把事件中的旧授权作为当前授权。
 
@@ -71,6 +77,7 @@
 
 - [src/api/ssh-gateway-api.ts](../../../src/api/ssh-gateway-api.ts)
 - [src/api/agent-gateway-api.ts](../../../src/api/agent-gateway-api.ts)
+- [src/pages/backend/BackendAgentProbeBinding.tsx](../../../src/pages/backend/BackendAgentProbeBinding.tsx)
 - [src/api/agent-gateway-token-api.ts](../../../src/api/agent-gateway-token-api.ts)
 - [src/api/gateway-group-api.ts](../../../src/api/gateway-group-api.ts)
 - [src/api/network-proxy-api.ts](../../../src/api/network-proxy-api.ts)

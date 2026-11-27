@@ -186,6 +186,10 @@ func (s *Service) InstallationAuth(ctx context.Context, id, actor, jobID string)
 	return s.sshAuth(ctx, id, actor, jobID, "agent_installation")
 }
 
+func (s *Service) ProjectSSHAuth(ctx context.Context, id, actor, request string) (Credential, ssh.AuthMethod, error) {
+	return s.sshAuth(ctx, id, actor, request, "project_ssh_preflight")
+}
+
 func (s *Service) TaskAuth(ctx context.Context, id, actor, jobID string) (Credential, ssh.AuthMethod, error) {
 	return s.sshAuth(ctx, id, actor, jobID, "scheduled_task")
 }

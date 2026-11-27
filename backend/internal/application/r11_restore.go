@@ -9,6 +9,7 @@ import (
 	"puppeteer/backend/internal/modules/files"
 	"puppeteer/backend/internal/modules/notification"
 	"puppeteer/backend/internal/modules/pki"
+	"puppeteer/backend/internal/modules/projectrelease"
 	"puppeteer/backend/internal/modules/storage"
 	"puppeteer/backend/internal/modules/website"
 	"puppeteer/backend/internal/platform/jobs"
@@ -56,6 +57,42 @@ func (a *App) QuarantineRestoredState(ctx context.Context, restoreID string, sco
 			}
 		}
 		if e := a.aiService().QuarantineRestore(c); e != nil {
+			return e
+		}
+		if e := a.projectProbeStore().QuarantineRestore(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantineTaskBindings(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantinePlanServiceGrants(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).PauseRestoredRollouts(c); e != nil {
+			return e
+		}
+		if _, e := a.db.Exec(c, `UPDATE release_recovery_policies SET enabled=false,version=version+1 WHERE enabled`); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantinePlanSchedules(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantinePlanWebhooks(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantineReviews(c); e != nil {
+			return e
+		}
+		if e := a.projectFileStore("", "internal").QuarantineRestore(c); e != nil {
+			return e
+		}
+		if e := a.projectServiceStore("", "internal").QuarantineRestore(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantineBuilds(c); e != nil {
+			return e
+		}
+		if e := projectrelease.New(a.db).QuarantineHostPreparations(c); e != nil {
 			return e
 		}
 		return a.audit.Detail(c, "", "restore.quarantined", restoreID, "local", map[string]string{"restoreId": restoreID})

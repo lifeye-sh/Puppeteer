@@ -1,0 +1,1610 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>项目与发布 · 交互原型</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light;--ink:#182a33;--muted:#526973;--line:#dae3e5;--accent:#006d68;--wash:#e4f4f0;--paper:#fff}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:#f4f7f7;font:15px/1.55 "Inter","Microsoft YaHei UI","Microsoft YaHei",sans-serif}
+button,input,select{font:inherit}button,a{touch-action:manipulation}button{cursor:pointer}button:disabled{cursor:not-allowed;opacity:.52}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #2382c2;outline-offset:3px}
+.topbar{background:#142f34;color:white;display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px max(24px,calc((100vw - 1120px)/2));white-space:nowrap}
+.brand{display:flex;align-items:center;gap:12px;font-weight:680;letter-spacing:.01em}.mark{font:700 18px/1 monospace;color:#80dec8}.demo{color:#bcdfd8;font-size:12px}
+.wrap{max-width:1168px;margin:0 auto;padding:26px 24px 60px}.crumb{font-size:13px;color:var(--muted);min-height:24px;margin-bottom:16px}
+h1{font-size:clamp(28px,4vw,37px);line-height:1.18;letter-spacing:-.04em;margin:0}h2{font-size:20px;line-height:1.35;letter-spacing:-.02em;margin:0}h3{font-size:16px;margin:0}p{margin:5px 0}.sub,.hint,.dim{color:var(--muted)}.sub{margin-top:8px}.hint{font-size:13px;margin-top:6px}
+.heading,.section-head,.item,.actions,.inline,.tabs,.meta,.end{display:flex;gap:12px;align-items:center}.heading,.section-head,.item{justify-content:space-between}.heading{margin:0 0 24px}.section-head{margin-bottom:18px}.actions,.inline,.meta,.end{flex-wrap:wrap}.end{justify-content:flex-end;margin-top:20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #b7c9cc;background:white;color:#23434a;border-radius:7px;padding:8px 14px;line-height:1.4;font-weight:590}
+.btn:hover:not(:disabled){background:#f0f6f5}.primary{background:var(--accent);color:white;border-color:var(--accent)}.primary:hover:not(:disabled){background:#005952}
+.link{border:0;background:none;color:var(--accent);font-weight:600;padding:5px 0}.link:hover{text-decoration:underline}.card{border:1px solid var(--line);border-radius:12px;padding:22px;background:var(--paper);min-width:0}.card+.card{margin-top:16px}.two{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(235px,.85fr);gap:16px}.two+.card,.tabs+.card,.card+.two{margin-top:16px}
+.tabs{border-bottom:1px solid #cfdadc;margin:0 0 22px;overflow-x:auto;gap:20px}.tabs a{color:var(--muted);padding:8px 2px 11px;flex-shrink:0;border-bottom:3px solid transparent}.tabs a[aria-current="page"]{color:var(--accent);font-weight:680;border-color:var(--accent)}
+.pill{padding:3px 9px;border-radius:20px;font-size:12px;font-weight:630;background:#edf1f3;color:#405960;white-space:nowrap}.good{background:#daf0e6;color:#226344}.warn{background:#fff0cc;color:#754907}.muted{background:#eaf0f4;color:#405367}.env{color:#195865;background:#e4f1f3}
+.meta{font-size:13px;color:var(--muted);gap:15px}.sep{border:0;border-top:1px solid var(--line);margin:16px 0}.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{padding:13px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--muted);font-weight:610;background:#f6f8f8}tbody tr:last-child td{border-bottom:0}
+.title-link{font-weight:650}.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.callout{border-left:4px solid #d5a245;background:#fff9e9;color:#634a16;padding:13px 17px;border-radius:4px;margin:15px 0}.success{border-color:#4ca98b;background:#ecf8f2;color:#245c47}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);margin:0 0 22px;list-style:none;padding:0;gap:8px}.steps li{border-top:3px solid #d6e0df;padding-top:8px;color:var(--muted);font-size:13px}.steps li.done,.steps li[aria-current="step"]{border-color:var(--accent);color:var(--accent)}.steps li[aria-current="step"]{font-weight:700}
+label.field{display:grid;gap:6px;max-width:460px;font-weight:620;margin:16px 0}input:not([type=checkbox]),select{width:100%;color:var(--ink);background:white;border:1px solid #afc1c3;border-radius:6px;padding:9px 10px}
+.check{display:flex;gap:8px;align-items:center;padding:10px 0}.check input{width:17px;height:17px;accent-color:var(--accent)}dl{margin:0}dl div{display:grid;grid-template-columns:minmax(98px,33%) 1fr;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}dl div:last-child{border:0}dt{color:var(--muted)}dd{margin:0;overflow-wrap:anywhere}.mono{font-family:"IBM Plex Mono",Consolas,monospace;font-size:14px}
+.dialog{border:1px solid var(--line);border-radius:12px;padding:24px;width:min(480px,calc(100vw - 32px));color:var(--ink);box-shadow:0 18px 70px #142f342e}.dialog::backdrop{background:#152a305c}.dialog label.field{max-width:none}.dialog h2{margin-bottom:8px}.sample{border:1px dashed #25807b;padding:12px;background:#f2f9f7;border-radius:6px;display:block;overflow-wrap:anywhere}.notice:empty{display:none}.notice{background:var(--wash);color:#19564a;padding:9px 14px;border-radius:6px;margin:12px 0}
+.timeline{margin:0;padding-left:22px}.timeline li{padding:4px 0 12px 5px}.timeline li::marker{color:var(--accent)}.short{max-width:630px}.over{font-size:12px;color:#516c72;font-weight:650;margin-bottom:7px}
+@media(max-width:720px){.two{grid-template-columns:1fr}.two>.card+.card{margin:0}.heading{align-items:flex-start;flex-direction:column}.card{padding:16px}.wrap{padding:18px 14px 36px}.topbar{padding:12px 14px}.steps{gap:4px}.demo{font-size:11px}.tabs{gap:16px}.section-head{align-items:flex-start;flex-wrap:wrap}.item{gap:8px}.btn{padding:9px 12px}th,td{padding:11px 8px}}
+@media(min-width:721px){.two>.card+.card{margin:0}}
+.wrap{max-width:1440px;padding-top:18px}.topbar{padding-inline:max(24px,calc((100vw - 1392px)/2))}
+.project-layout{display:grid;grid-template-columns:210px minmax(0,1fr);align-items:start;gap:24px}
+.project-menu{border:1px solid var(--line);border-radius:10px;background:white;padding:14px}.menu-name{display:block;font-size:14px;font-weight:680;margin:0 0 8px}
+.menu-search{font-size:13px}.menu-group{padding:10px 0 0}.menu-group h2{font-size:12px;letter-spacing:.03em;color:var(--muted);margin:0 7px 3px}
+.project-menu a{display:block;color:var(--ink);padding:4px 8px;font-size:14px;border-radius:5px}.project-menu a:hover,.project-menu a:focus-visible{background:#f0f6f5}.project-menu a[aria-current=page]{background:#def2ec;color:#005b52;font-weight:680}
+.mobile-menu{display:none}.menu-empty{font-size:13px;color:var(--muted);padding:6px 0}.project-content{min-width:0}
+.summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.summary-grid a{display:flex;align-items:center;justify-content:space-between;background:white;border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:13px 15px}.summary-grid a:hover{border-color:var(--accent)}.summary-grid b{font-size:23px;color:var(--accent)}
+.project-layout .heading{margin-bottom:14px}.project-layout .card{padding:18px}.project-layout .section-head{margin-bottom:11px}.project-layout h2{font-size:18px}.project-layout .menu-group h2{font-size:12px}
+.section-nav{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 14px;padding:0 0 10px;border-bottom:1px solid var(--line)}.section-nav a{padding:4px 9px;border-radius:5px;font-size:13px}.section-nav a[aria-current=page]{background:#dfefea;color:#13463f;font-weight:650}
+.settings-links{display:flex;gap:16px;flex-wrap:wrap;align-items:center}.project-content .card+.card{margin-top:12px}.project-content .two>.card{margin:0}
+.review-link{color:#ddf8f1;text-decoration:underline;margin-right:14px}.review-footer{margin:18px 0;text-align:right;font-size:13px}.review-row{border-top:1px solid var(--line);padding:12px 0}.review-row summary{cursor:pointer;font-weight:650}.review-row dl div{grid-template-columns:minmax(88px,16%) 1fr}.review-row .hint{overflow-wrap:anywhere}
+@media(max-width:820px){.project-layout{display:block}.project-menu{margin-bottom:15px;padding:8px 12px}.mobile-menu{width:100%;display:flex;justify-content:space-between;background:none;border:0;padding:4px 0;color:var(--accent);font-weight:680}.mobile-menu[aria-expanded=false]+.menu-content{display:none}.menu-content{padding:8px 0}.menu-group{display:flex;align-items:center;flex-wrap:wrap;gap:4px}.menu-group h2{width:100%}.project-menu a{padding:4px 7px}.menu-name{display:none}.summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.summary-grid a{padding:10px}}
+</style></head>
+<body><header class="topbar"><span class="brand"><span class="mark" aria-hidden="true">›_</span>Next-Terminal</span><span class="demo"><a class="review-link" href="#coverage">功能核对</a>设计预览 · 示例数据</span></header>
+<main class="wrap"><nav class="crumb" id="crumb" aria-label="面包屑"></nav><div role="status" aria-live="polite" class="notice" id="notice"></div><div id="page"></div></main>
+<dialog class="dialog" id="modal" aria-labelledby="dialog-title"></dialog>
+<script>
+'use strict';
+const page = document.querySelector('#page'), modal = document.querySelector('#modal');
+const keys = [{name:'APP_SECRET',purpose:'应用密钥',version:1},{name:'BUILD_HOOK',purpose:'Webhook 签名',version:1}];
+const hooks = [{name:'预发布构建通知',key:'BUILD_HOOK',version:1}];
+const records = [{id:'R-018',name:'订单 API',version:'1.8.1',env:'测试',targets:['test-api-01'],state:'发布成功',period:'11 月 25 日 16:24',log:['计划已创建','发布检查通过','test-api-01 部署成功，健康检查通过']}];
+let draft, step=0, detailId='R-018', editKey=null, oneTime=null, hookDraft=null;
+function resetDraft(){ draft={version:'1.8.2',env:'生产',targets:[],approval:'none',savedId:null}; step=0; }
+resetDraft();
+function esc(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function action(id,text,style='btn',disabled=false){return '<button type="button" data-action="'+id+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+text+'</button>';}
+function badge(text,tone='muted'){return '<span class="pill '+tone+'">'+esc(text)+'</span>';}
+function heading(title,description,controls=''){return '<div class="heading"><div><h1 tabindex="-1">'+esc(title)+'</h1><p class="sub">'+esc(description)+'</p></div><div class="actions">'+controls+'</div></div>';}
+const sections = [
+ {name:'概览', links:[['overview','项目概览']]},
+ {name:'应用与版本', links:[['components','组件'],['sources','项目来源'],['builds','构建记录'],['artifacts','项目制品'],['versions','版本组合']]},
+ {name:'环境与部署', links:[['environments','环境'],['units','部署单元'],['targets','目标资产']], more:[['runtime','运行配置'],['artifact-reference','制品引用'],['variables','环境变量'],['environment-access','环境权限']]},
+ {name:'发布', links:[['releases','发布记录'],['plans','发布计划'],['rollouts','分批发布'],['schedules','定时晋级'],['webhooks','发布计划 Webhook']], more:[['checks','检查与审批'],['recovery','恢复与漂移']]},
+ {name:'项目设置', links:[['members','项目成员'],['settings','项目密钥'],['grants','服务客户端授权'],['external','外部凭据']]}
+];
+function allLinks(s){return [...s.links,...(s.more||[])];}
+function groupOf(route){return sections.find(s=>allLinks(s).some(([r])=>r===route));}
+function routeLink(r,label,active){return '<a href="#'+r+'"'+(active===r?' aria-current="page"':'')+'>'+label+'</a>';}
+function nav(active){
+ active=active.split('/')[0];
+ const group=groupOf(active);
+ if(!group||group.links.length===1)return '';
+ return '<nav class="section-nav" aria-label="'+group.name+'栏目">'+allLinks(group).map(([r,n])=>routeLink(r,n,active)).join('')+'</nav>';
+}
+function menuGroups(active,query=''){
+ const term=query.trim().toLowerCase();
+ return sections.map(group=>{
+   const rows=(term?allLinks(group):group.links).filter(([r,name])=>!term||(name+' '+group.name+' '+r).toLowerCase().includes(term));
+   if(!rows.length)return '';
+   return '<section class="menu-group"><h2>'+group.name+'</h2><div>'+rows.map(([r,n])=>routeLink(r,n,active)).join('')+'</div></section>';
+ }).join('')||'<p class="menu-empty">没有找到对应入口。试试「制品」「部署」或「密钥」。</p>';
+}
+function projectMenu(active){
+ const group=groupOf(active);
+ const label=group&&allLinks(group).find(([r])=>r===active)?.[1];
+ return '<aside class="project-menu"><button class="mobile-menu" type="button" data-action="toggle-menu" aria-expanded="false" aria-controls="menu-content">项目导航 · '+(label||'发布')+' <span>展开</span></button><nav class="menu-content" id="menu-content" aria-label="项目功能目录"><span class="menu-name">项目导航</span><input type="search" class="menu-search" id="menu-search" placeholder="查找功能" aria-label="查找项目功能"><div id="menu-groups">'+menuGroups(active)+'</div></nav></aside>';
+}
+function def(items){return '<dl>'+items.map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('')+'</dl>';}
+function panel(title,body,control=''){return '<section class="card"><div class="section-head"><h2>'+title+'</h2>'+control+'</div>'+body+'</section>';}
+function msg(value=''){document.querySelector('#notice').textContent=value;}
+function go(route){if(location.hash==='#'+route) render();else location.hash=route;}
+function here(){return location.hash.slice(1)||'overview';}
+function listTable(items){return '<div class="scroll"><table><thead><tr><th>发布单号</th><th>应用版本</th><th>环境</th><th>状态</th><th>记录时间</th></tr></thead><tbody>'+items.map(r=>'<tr><td><a class="title-link" href="#detail/'+r.id+'">'+r.id+'</a></td><td>'+esc(r.name)+' · '+esc(r.version)+'</td><td>'+esc(r.env)+'</td><td>'+badge(r.state,r.state==='发布成功'?'good':'warn')+'</td><td>'+r.period+'</td></tr>').join('')+'</tbody></table></div>';}
+function dateNow(){return '刚刚';}
+function projects(){
+ const last=records.find(r=>r.state==='发布成功');
+ return heading('我的项目','选择项目，查看环境版本或开始一次发布。')+panel('项目列表','<div class="scroll"><table><thead><tr><th>项目名称</th><th>最近成功发布</th><th>我的角色</th><th>操作</th></tr></thead><tbody><tr><td><a class="title-link" href="#overview">订单服务</a><p class="hint">order-service</p></td><td>'+esc(last.env)+' · '+esc(last.version)+'</td><td>项目所有者</td><td><a href="#releases">查看发布</a></td></tr></tbody></table></div>');}
+function overview(){
+ const prod=records.find(r=>r.env==='生产'&&r.state==='发布成功'),test=records.find(r=>r.env==='测试'&&r.state==='发布成功');
+ const counts=[['components','组件',1],['environments','环境',2],['units','部署单元',2],['targets','目标资产',3]];
+ const summary='<div class="summary-grid">'+counts.map(([route,label,count])=>'<a href="#'+route+'"><span>'+label+'</span><b>'+count+'</b></a>').join('')+'</div>';
+ return heading('订单服务','项目标识 order-service　·　我的角色 所有者　·　使用中',action('refresh-config','刷新配置')+action('new-release','发起发布','btn primary'))+summary+
+ '<div class="two">'+panel('各环境最近成功发布',['生产','测试'].map((e,i)=>'<div class="item"><div><h3>'+e+'环境</h3><p class="hint">'+(i?'test-api-01':'prod-api-01、prod-api-02')+'</p></div>'+badge((i?test:prod)?.version||'暂无成功记录',(i?test:prod)?'env':'muted')+'</div>').join(''),'<a href="#environments">管理环境</a>')+
+ panel('待发布版本','<h3>订单 API · 1.8.2</h3><p class="hint">Linux x64 · 来自已完成的构建</p><hr class="sep"><div class="settings-links"><a href="#sources">项目来源</a><a href="#artifacts">查看制品</a><a href="#versions">版本组合</a></div>')+'</div>'+
+ panel('最近发布',listTable(records.slice(0,3)),'<a href="#releases">全部记录</a>')+
+ panel('发布安排','<div class="settings-links"><a href="#rollouts">分批发布</a><a href="#schedules">定时晋级</a><a href="#webhooks">发布计划 Webhook</a><a href="#grants">服务客户端授权</a></div>');}
+function releases(){return heading('发布','订单服务的发布草稿、执行结果和操作记录。',action('new-release','发起发布','btn primary'))+nav('releases')+panel('发布记录',listTable(records));}
+const steps=['应用与版本','环境与目标','检查与审批','确认执行'];
+function wizard(){
+ const progress='<ol class="steps">'+steps.map((name,i)=>'<li '+(i===step?'aria-current="step"':i<step?'class="done"':'')+'>'+String(i+1)+' · '+name+'</li>').join('')+'</ol>';
+ let body='';
+ if(step===0) body='<label class="field">应用<select><option>订单 API</option></select></label><label class="field">发布版本<select id="version">'+['1.8.2','1.8.1'].map(v=>'<option '+(draft.version===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><p class="hint">已按应用、目标系统和架构筛选可用版本。</p>';
+ if(step===1) body='<label class="field">部署环境<select id="environment">'+['生产','测试'].map(e=>'<option '+(draft.env===e?'selected':'')+'>'+e+'</option>').join('')+'</select></label><h3>目标主机</h3>'+((draft.env==='生产')?['prod-api-01','prod-api-02']:['test-api-01']).map(t=>'<label class="check"><input type="checkbox" data-target="'+t+'" '+(draft.targets.includes(t)?'checked':'')+'> '+t+'</label>').join('')+(draft.targets.length?'':'<div class="callout">尚未选择目标主机。选择至少一台即可继续。</div>');
+ if(step===2) body=def([['版本兼容性','通过 · Linux x64'],['部署目标',draft.targets.join('、')],['审批',draft.env==='测试'?'该环境无需审批':draft.approval==='approved'?'已获审批':draft.approval==='pending'?'等待审批人处理':'尚未提交']])+
+  (draft.env==='生产'&&draft.approval!=='approved'?'<div class="callout"><p>生产环境需要审批。审批人会收到本次版本及目标清单。</p><div class="actions">'+(draft.approval==='none'?action('request-approval','提交审批','btn'):action('simulate-approval','模拟收到审批通过结果','btn'))+'</div></div>':'<div class="callout success">当前计划的检查与审批条件均已满足。</div>');
+ if(step===3) body=def([['操作','部署订单 API'],['目标环境',draft.env],['目标主机',draft.targets.join('、')],['目标版本',draft.version],['审批',draft.env==='生产'?'已获审批':'无需审批']])+'<p class="hint">确认后在原型内生成执行记录。可从发布详情查看每台主机的结果。</p>';
+ const canNext=step===1?draft.targets.length>0:step===2?draft.env==='测试'||draft.approval==='approved':true;
+ const buttons='<div class="end">'+(step?action('back','上一步'):'')+(step<3?action('next','下一步','btn primary',!canNext):action('execute','模拟执行发布','btn primary'))+'</div>';
+ return heading('发起发布','订单服务',action('save-draft','保存草稿并退出'))+progress+'<div class="two">'+panel(steps[step],body+buttons)+panel('本次发布',def([['应用','订单 API'],['版本',draft.version],['环境',draft.env],['目标',draft.targets.length?draft.targets.join('、'):'待选择']]))+'</div>';}
+function detail(id){
+ const r=records.find(x=>x.id===id); if(!r)return heading('未找到发布记录','请返回发布列表。','<a href="#releases">返回发布</a>');
+ const planExtras=r.id==='R-018'?panel('所属发布计划',
+ '<div class="settings-links"><a href="#plans">固定计划</a><a href="#checks">预检与审批</a><a href="#recovery">中断恢复与配置漂移</a></div><hr class="sep"><details><summary>查看运行配置快照</summary>'+
+ def([['组件','订单 API'],['系统与架构','Linux / amd64'],['运行方式','systemd 服务'],['服务名称','order-api.service'],['固定制品','order-api-1.8.1-linux-amd64.zip']])+'</details>'):'';
+ return heading(r.id+' · '+r.name,r.env+'环境 · 版本 '+r.version,r.draft?action('resume','继续编辑','btn primary'):'')+nav('releases')+'<div class="two">'+panel('发布摘要',def([['状态',r.state],['目标环境',r.env],['目标主机',r.targets.join('、')||'待选择'],['目标版本',r.version]]))+panel(r.draft?'草稿记录':'执行记录','<ol class="timeline">'+r.log.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol>')+'</div>'+planExtras;}
+function externalCredentials(){return panel('外部凭据','<div class="item"><div><h3>GitHub · 订单仓库</h3><p class="hint">项目来源绑定服务商签发的访问凭据。</p></div><a href="#sources">查看项目来源</a></div><div class="item"><div><h3>Jenkins · 构建服务</h3><p class="hint">选择组织已授权的连接。</p></div>'+action('provider','选择连接')+'</div>');}
+function reviewRouteName(route){
+ return ({projects:'我的项目',wizard:'发起发布',detail:'执行详情'})[route]||
+   sections.flatMap(allLinks).find(([r])=>r===route)?.[1]||route;
+}
+function coveragePage(scope=''){
+ const groups=[...new Set(reviewMatrix.map(row=>row.route))];
+ const rows=scope?reviewMatrix.filter(row=>row.route===scope):reviewMatrix;
+ const names=groups.map(r=>'<option value="'+esc(r)+'" '+(r===scope?'selected':'')+'>'+esc(reviewRouteName(r))+'</option>').join('');
+ const cards=groups.filter(r=>rows.some(row=>row.route===r)).map(route=>{
+   const details=rows.filter(row=>row.route===route).map(row=>
+     '<details class="review-row"'+(scope?' open':'')+'><summary>'+esc(row.title)+'</summary>'+
+     def([['原产品操作',row.actions.join('、')],['适用条件与设计',row.detail],['原型已演示',row.demo.length?row.demo.join('、'):'仅有设计说明，尚无交互演示']])+
+     '<p class="hint">源码依据　'+[...new Set([row.source,...(row.sources||[])])].map(s=>'<a href="../../'+esc(s)+'">'+esc(s.split('/').pop())+'</a>').join('　')+'</p></details>').join('');
+   return panel(esc(reviewRouteName(route)),details,routeLink(route==='detail'?'detail/R-018':route,'打开对应页面',''));
+ }).join('');
+ return heading('项目与发布功能核对','对照现有项目和发布页面。展开条目可查原操作、设计位置及可实际体验的交互。')+
+ '<label class="field">按页面查看<select id="review-scope"><option value="">全部页面</option>'+names+'</select></label>'+
+ '<p class="hint">当前 '+rows.length+' 个核对项。一个核对项可包含多个动作，具体已演示的动作单独列出。原型使用本地样例，生产接口需另行验收。</p>'+cards;
+}
+function settings(){return heading('项目密钥','订单服务 · 环境变量和 Webhook 按固定版本引用密钥。')+nav('settings')+
+ panel('项目密钥','<div class="scroll"><table><thead><tr><th>名称</th><th>用途</th><th>最新版本</th><th>当前引用</th><th>操作</th></tr></thead><tbody>'+keys.map((k,i)=>{
+ const refs=hooks.filter(h=>h.key===k.name).map(h=>esc(h.name)+' · v'+h.version);
+ return '<tr><td class="mono">'+esc(k.name)+'</td><td>'+k.purpose+'</td><td>v'+k.version+'</td><td>'+(refs.join('<br>')||(k.name==='APP_SECRET'?'测试环境 · v1':'暂未引用'))+'</td><td>'+action('rotate-'+i,'生成新版本','link')+'</td></tr>';
+ }).join('')+'</tbody></table></div>',action('new-key','生成项目密钥','btn primary'))+
+ panel('已引用的 Webhook 规则',hooks.map(h=>'<div class="item"><h3>'+esc(h.name)+'</h3><span class="mono">'+esc(h.key)+' · v'+h.version+'</span></div>').join(''),action('new-hook','新建 Webhook'));}
+function render(){
+ const route=here(), base=route.split('/')[0], id=base==='detail'?route.split('/')[1]:null;
+ if(id)detailId=id;
+ const active=id||route==='wizard'?'releases':base;
+ const group=groupOf(active);
+ const label=id?'发布详情':route==='wizard'?'发起发布':group&&allLinks(group).find(([r])=>r===base)?.[1];
+ const renderers={projects,overview,releases,wizard,settings,external:()=>heading('外部凭据','订单服务 · 访问代码仓库和构建服务所使用的连接。')+nav('external')+externalCredentials()};
+ let html;
+ if(base==='coverage')html=coveragePage(route.split('/')[1]||'');
+ else if(id)html=detail(id);
+ else if(Object.hasOwn(renderers,route))html=renderers[route]();
+ else if(group===sections[1]||group===sections[2])html=uxAssets(route);
+ else if(group)html=uxOps(route);
+ else html=heading('找不到这个页面','请从项目导航选择功能。','<a href="#overview">返回项目概览</a>');
+ document.querySelector('#crumb').innerHTML=base==='coverage'?'<a href="#overview">项目概览</a> / 功能核对':route==='projects'?'工作台 / 我的项目':'<a href="#projects">我的项目</a> / '+(route==='overview'?'订单服务':'<a href="#overview">订单服务</a> / '+esc(label||'项目功能'));
+ if(base!=='coverage'&&reviewMatrix.some(row=>row.route===base))html+='<p class="review-footer">'+routeLink('coverage/'+base,'核对此页功能','')+'</p>';
+ page.innerHTML=route==='projects'||base==='coverage'?html:'<div class="project-layout">'+projectMenu(active)+'<div class="project-content">'+html+'</div></div>';
+}
+function showDialog(title,body){modal.innerHTML='<h2 id="dialog-title">'+esc(title)+'</h2>'+body;if(!modal.open)modal.showModal();}
+function keyForm(forHook=false){
+ const prefix=forHook?'HOOK_SIGNING_KEY':'APP_SIGNING_KEY', name=keys.some(k=>k.name===prefix)?prefix+'_'+(keys.length+1):prefix;
+ editKey={forHook};
+ showDialog('生成项目密钥','<form id="key-form"><label class="field">密钥名称<input id="key-name" value="'+name+'" required pattern="[A-Z_][A-Z0-9_]{0,127}" maxlength="128" title="使用大写字母、数字或下划线"></label><label class="field">用途<select id="purpose" '+(forHook?'disabled':'')+'><option '+(forHook?'':'selected')+'>应用密钥</option><option '+(forHook?'selected':'')+'>Webhook 签名</option></select></label><p class="hint" id="purpose-hint">'+(forHook?'生成后将此版本绑定到当前规则。':'由平台生成，供环境变量按版本引用。')+'</p><p class="hint" id="form-error" role="alert"></p><div class="end">'+action(forHook?'return-hook':'close','取消')+'<button class="btn primary" type="submit">'+(forHook?'生成并使用':'生成')+'</button></div></form>');}
+function generated(k,forHook=false){
+ if(forHook)hookDraft.key=k.name,hookDraft.version=k.version;
+ render();
+ if(k.purpose==='Webhook 签名'){
+  oneTime={name:k.name,version:k.version};
+  showDialog('保存签名密钥','<p>'+esc(k.name)+' · v'+k.version+'</p><p class="hint">发送端需要同一签名密钥。示例值仅在本次窗口展示，关闭后可生成新版本。</p><code class="sample">DEMO-ONLY · 签名密钥示例</code><div class="end">'+action('copy-sample','模拟复制')+action(forHook?'return-hook':'close',forHook?'继续编辑规则':'完成','btn primary')+'</div>');
+ }else{closeDialog();msg(k.name+' · v'+k.version+' 已生成，可在环境变量中引用。');}
+}
+function hookForm(){
+ if(!hookDraft)hookDraft={name:'订单生产晋级',key:'',version:0};
+ const opts=keys.filter(k=>k.purpose==='Webhook 签名').flatMap(k=>Array.from({length:k.version},(_,i)=>({name:k.name,v:i+1})));
+ showDialog('新建 Webhook','<form id="hook-form"><label class="field">规则名称<input id="hook-name" value="'+esc(hookDraft.name)+'" required maxlength="80"></label><label class="field">签名密钥<select id="hook-key" required><option value="">选择固定版本</option>'+opts.map(k=>'<option value="'+k.name+':'+k.v+'" '+(hookDraft.key===k.name&&hookDraft.version===k.v?'selected':'')+'>'+k.name+' · v'+k.v+'</option>').join('')+'</select></label>'+action('hook-generate','生成并使用新密钥','link')+'<p class="hint">示例规则从测试晋级生产。规则保存后使用所选密钥版本。</p><div class="end">'+action('close','取消')+'<button type="submit" class="btn primary">保存示例规则</button></div></form>');}
+function closeDialog(){modal.close();}
+modal.addEventListener('close',()=>{oneTime=null;editKey=null;modal.innerHTML='';});
+modal.addEventListener('cancel',()=>{hookDraft=null;});
+document.addEventListener('submit',e=>{
+ e.preventDefault();
+ if(e.target.id==='key-form'){
+  const name=document.querySelector('#key-name').value.trim();
+  if(keys.some(x=>x.name===name)){document.querySelector('#form-error').textContent='名称已存在，请换一个名称。';return;}
+  const k={name,purpose:document.querySelector('#purpose').value,version:1};keys.push(k);generated(k,editKey.forHook);
+ }else if(e.target.id==='hook-form'){
+  if(!hookDraft.key)return;hooks.push({...hookDraft});hookDraft=null;closeDialog();render();msg('Webhook 已保存，可在规则列表查看固定版本。');
+ }
+});
+document.addEventListener('input',e=>{
+ if(e.target.id==='hook-name'&&hookDraft)hookDraft.name=e.target.value;
+ if(e.target.id==='menu-search')document.getElementById('menu-groups').innerHTML=menuGroups(here().split('/')[0],e.target.value);
+});
+document.addEventListener('change',e=>{
+ const el=e.target;
+ if(el.id==='review-scope'){go('coverage'+(el.value?'/'+el.value:''));return;}
+ if(el.id==='purpose')document.querySelector('#purpose-hint').textContent=el.value==='应用密钥'?'由平台生成，供环境变量按版本引用。':'签名发送端需要取得密钥，生成时提供一次复制。';
+ if(el.id==='hook-key'){const [key,v]=el.value.split(':');hookDraft.key=key;hookDraft.version=Number(v);}
+ if(el.id==='version'){draft.version=el.value;draft.approval='none';render();document.querySelector('#version').focus();}
+ if(el.id==='environment'){draft.env=el.value;draft.targets=[];draft.approval='none';render();document.querySelector('#environment').focus();}
+ if(el.dataset.target){const t=el.dataset.target;draft.targets=el.checked?[...draft.targets,t]:draft.targets.filter(x=>x!==t);draft.approval='none';render();document.querySelector('[data-target="'+t+'"]').focus();}
+});
+function record(executed){
+ const prior=draft.savedId&&records.find(x=>x.id===draft.savedId);
+ const id=prior?.id||('R-'+String(18+records.length).padStart(3,'0'));
+ const r={id,name:'订单 API',env:draft.env,version:draft.version,targets:[...draft.targets],period:dateNow(),
+ state:executed?'发布成功':draft.approval==='approved'?'已批准，待执行':draft.approval==='pending'?'等待审批':'草稿',draft:executed?null:{...draft,targets:[...draft.targets],savedId:id},step,
+ log:executed?['计划已创建','发布检查通过',...(draft.env==='生产'?['审批通过']:[]),...draft.targets.map(t=>t+' 部署成功，健康检查通过')]:['发布草稿已保存',...(draft.approval==='none'?[]:['已提交生产审批']),...(draft.approval==='approved'?['审批通过，等待确认执行']:[])]};
+ if(prior)records.splice(records.indexOf(prior),1);
+ records.unshift(r);return r;
+}
+document.addEventListener('click',e=>{
+ const el=e.target.closest('[data-action]');if(!el||el.disabled)return;
+ const id=el.dataset.action;msg();
+ if(id==='toggle-menu'){const open=el.getAttribute('aria-expanded')==='false';el.setAttribute('aria-expanded',String(open));el.querySelector('span').textContent=open?'收起':'展开';}
+ if(id==='refresh-config'){render();msg('已重新读取本页示例配置。');}
+ if(id==='new-release'){resetDraft();go('wizard');}
+ if(id==='save-draft'){go('detail/'+record(false).id);}
+ if(id==='resume'){const r=records.find(x=>x.id===detailId);if(r?.draft){draft={...r.draft,targets:[...r.targets]};step=r.step;go('wizard');}}
+ if(id==='back'&&step>0){step--;render();}
+ if(id==='next'&&step<3){if(step===1&&!draft.targets.length||step===2&&draft.env==='生产'&&draft.approval!=='approved')return;step++;render();}
+ if(id==='request-approval'){draft.approval='pending';render();}
+ if(id==='simulate-approval'){draft.approval='approved';render();}
+ if(id==='execute'&&step===3&&draft.targets.length&&(draft.env==='测试'||draft.approval==='approved'))go('detail/'+record(true).id);
+ if(id==='new-key')keyForm();
+ if(id.startsWith('rotate-')){const k=keys[Number(id.slice(7))];showDialog('生成新版本','<p>将为 '+esc(k.name)+' 生成 v'+(k.version+1)+'。现有引用继续使用各自绑定的版本。</p><div class="end">'+action('close','取消')+action('confirm-'+keys.indexOf(k),'生成新版本','btn primary')+'</div>');}
+ if(id.startsWith('confirm-')){const k=keys[Number(id.slice(8))];k.version++;generated(k);}
+ if(id==='copy-sample'&&oneTime){el.textContent='已模拟复制';el.disabled=true;}
+ if(id==='new-hook'){hookDraft=null;hookForm();}
+ if(id==='hook-generate')keyForm(true);
+ if(id==='return-hook'){oneTime=null;editKey=null;hookForm();}
+ if(id==='provider'){showDialog('选择已授权的 Jenkins 连接','<p>当前没有可用的 Jenkins 连接。先由连接管理员完成授权，然后在代码来源里选择连接。</p><div class="end">'+action('close','完成','btn primary')+'</div>');}
+ if(id==='close'){hookDraft=null;closeDialog();}
+});
+window.addEventListener('hashchange',()=>{msg();if(modal.open)closeDialog();render();page.querySelector('h1')?.focus({preventScroll:true});window.scrollTo(0,0);});
+const artifactSamples = [
+  {version:'1.8.2', build:128, refs:3},
+  {version:'1.8.1', build:127, refs:1},
+  {version:'1.7.0', build:121, refs:0}
+];
+let demoKeepCount=0;
+const artifactPreviewZip='UEsDBBQAAAAAAAAAel2UrsO2UgAAAFIAAAAKAAAAUkVBRE1FLnR4dERlc2lnbiBwcm90b3R5cGUgb25seS4gQ29udGFpbnMgbm8gYXBwbGljYXRpb24gYmluYXJ5IG9yIGRlcGxveW1lbnQgaW5zdHJ1Y3Rpb25zLgpQSwECFAAUAAAAAAAAAHpdlK7DtlIAAABSAAAACgAAAAAAAAAAAAAAgAEAAAAAUkVBRE1FLnR4dFBLBQYAAAAAAQABADgAAAB6AAAAAAA=';
+const artifactPreviewDigest='7091ceca1c65ef4037b6285013fefb567186cda45cba7d4d43bcdd137ae654ca';
+function expiredSamples(keep){
+  return keep ? artifactSamples.slice(keep).filter(a=>a.refs===0) : [];
+}
+document.addEventListener('click',e=>{
+  const button=e.target.closest('[data-action]'); if(!button)return;
+  const [command,version]=button.dataset.action.split(':');
+  if(command==='artifact-policy'){
+    showDialog('制品保留策略','<form id="sample-retention"><label class="field">每组保留数量<input type="number" name="keep" required min="0" step="1" value="'+demoKeepCount+'"></label><p class="hint">按组件、系统和架构分组。0 表示关闭，仍在引用的版本始终保留。</p><div class="end">'+action('close','取消')+'<button class="btn primary">预览清理范围</button></div></form>');
+  }
+  if(command==='artifact-apply'){
+    const keep=Number(version);
+    if(!Number.isSafeInteger(keep)||keep<0)return;
+    const old=expiredSamples(keep);
+    for(const row of old)artifactSamples.splice(artifactSamples.indexOf(row),1);
+    demoKeepCount=keep;closeDialog();render();msg('已应用示例策略，本次移除 '+old.length+' 个未引用的旧制品。');
+  }
+  const i=artifactSamples.findIndex(a=>a.version===version); if(i<0)return;
+  const row=artifactSamples[i];
+  if(command==='artifact-inspect'){
+    showDialog('重新检查 · 样例报告',def([['版本',version],['声明平台','Linux / amd64'],['业务包报告示例','识别到 Linux ELF，架构与声明一致'],['下载演示包','README.txt · ZIP · 200 B'],['演示 ZIP 的 SHA-256',artifactPreviewDigest]])+'<div class="end">'+action('close','完成')+'</div>');
+  }
+  if(command==='artifact-remove'&&!row.refs){
+    showDialog('删除示例制品 '+esc(version),'当前引用数为 0。删除后，此条记录将从本次演示中移除。<div class="end">'+action('close','取消')+action('artifact-confirm:'+version,'确认删除示例','btn primary')+'</div>');
+  }
+  if(command==='artifact-confirm'&&!row.refs){artifactSamples.splice(i,1);closeDialog();render();msg('示例制品 '+version+' 已删除。');}
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='sample-retention')return;
+  e.preventDefault();const keep=e.target.elements.keep.valueAsNumber;if(!Number.isSafeInteger(keep)||keep<0)return;
+  const old=expiredSamples(keep);
+  showDialog('确认示例保留策略',def([['每组保留',keep||'关闭自动清理'],['预计移除',old.map(a=>a.version).join('、')||'无'],['在用版本',artifactSamples.filter(a=>a.refs>0).map(a=>a.version).join('、')]])+'<div class="end">'+action('close','取消')+action('artifact-apply:'+keep,'应用示例策略','btn primary')+'</div>');
+});
+function uxAssets(route) {
+  const [section, scope] = route.split('/');
+  const titles = {
+    components:'组件', sources:'项目来源', builds:'构建记录', artifacts:'项目制品', versions:'版本组合',
+    environments:'环境', units:'部署单元', targets:'目标资产', runtime:'运行配置',
+    variables:'环境变量', 'environment-access':'环境权限', 'artifact-reference':'制品引用'
+  };
+  const envs = [
+    {id:'test',name:'测试',hosts:['test-api-01'],approval:'无需审批'},
+    {id:'prod',name:'生产',hosts:['prod-api-01','prod-api-02'],approval:'发布前须审批'}
+  ];
+  const env = envs.find(item => item.id === scope) || envs[0];
+  const app = '订单 API', versions = ['1.8.2','1.8.1'];
+  const pkg = v => 'order-api-'+v+'-linux-amd64.zip';
+  const link = (to, label) => '<a href="#'+esc(to)+'">'+esc(label)+'</a>';
+  const links = pairs => '<div class="actions">'+pairs.map(([to,label])=>link(to,label)).join('')+'</div>';
+  const table = (heads, rows) => '<div class="scroll"><table><thead><tr>'+
+    heads.map(h=>'<th scope="col">'+esc(h)+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(cells=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';
+  const expand = (label, rows) => '<details><summary>'+esc(label)+'</summary>'+def(rows)+'</details>';
+  const forEnv = (to,e) => to+'/'+e.id;
+  const unit = e => app+' · '+e.name;
+  const latest = e => records.find(r => r.env===e.name && r.state==='发布成功');
+  const selected = envs.map(e=>'<a class="btn" href="#'+forEnv(section,e)+'"'+(env.id===e.id?' aria-current="page"':'')+'>'+e.name+'环境</a>').join('');
+  const scoped = (title, body) => panel(unit(env)+' · '+title,body,selected);
+  const again = action('new-release','发起发布','btn primary');
+  const openForm = (kind,label,context='',primary=false) =>
+    '<button type="button" class="'+(primary?'btn primary':'link')+'" data-asset-form="'+kind+'" data-asset-context="'+esc(context)+'">'+esc(label)+'</button>';
+  let body, subtitle;
+  switch (section) {
+    case 'components':
+      subtitle='订单服务的可部署应用。';
+      body=panel('组件（1）',table(['组件','标识','应用类型','技术栈','关联配置'],[[
+        app,'<code>order-api</code>','后端 API','Go',links([['sources','项目来源'],['artifacts','制品'],['units','部署单元']])+openForm('component','编辑组件','order-api')
+      ]]),openForm('component','新建组件','',true))+panel('订单 API',def([['项目','订单服务'],['可发布版本','1.8.2、1.8.1'],['部署环境','测试、生产']]),link('versions','查看版本组合'));
+      break;
+    case 'sources':
+      subtitle='从代码仓库或构建系统取得版本和发布包。';
+      body=panel('已配置来源',table(['来源','组件','提供方','凭据','状态','操作'],[[
+        '订单仓库',app,'GitHub Actions','订单仓库连接 · v1',badge('已启用','env'),'<div class="actions">'+link('builds','查看构建')+openForm('import-build','导入构建')+'</div>'
+      ]]),openForm('source','添加来源','',true))+panel('来源配置',def([['仓库','orders/order-service'],['工作流','build-order-api.yml'],['固定工作流版本','build-v1'],['关联组件',app]]),link('external','查看外部凭据'));
+      break;
+    case 'builds':
+      subtitle='从订单仓库构建应用，并查看生成的发布包。';
+      body=panel('订单仓库 · 构建记录',table(['构建','应用版本','运行结果','产出制品'],versions.map((v,i)=>[
+        '#'+(128-i),v,badge('已成功','env'),link('artifacts',pkg(v))
+      ])),link('sources','查看来源'))+panel('最近一次构建',def([['执行方','GitHub Actions'],['构建编号','#128'],['关联版本','1.8.2'],['导入状态','发布包已导入项目制品']]));
+      break;
+    case 'artifacts':
+      subtitle='查看每个发布包的版本、来源和目标平台。';
+      body=panel('项目制品（'+artifactSamples.length+'）',table(['版本 / 制品','来源','引用数','详情与操作'],artifactSamples.map(a=>[
+        '<strong>'+a.version+'</strong><br>'+pkg(a.version),a.build>=127?link('builds','构建 #'+a.build):'历史构建 #'+a.build,
+        a.refs+' 个',
+        expand('包信息',[['组件',app],['声明平台','Linux / amd64'],['格式','ZIP'],['文件状态','可下载'],['删除条件',a.refs?'请先解除部署单元和版本组合引用':'未被引用']])+
+        '<div class="actions">'+action('artifact-inspect:'+a.version,'重新检查（模拟）','link')+
+        '<a download="prototype-readme.zip" href="data:application/zip;base64,'+artifactPreviewZip+'">下载演示 ZIP</a>'+
+        action('artifact-remove:'+a.version,'删除','link',a.refs>0)+'</div>'
+      ])),openForm('upload','上传制品','',true))+panel('保留策略','<p>'+(!demoKeepCount?'自动清理已关闭。':'每组保留最新 '+demoKeepCount+' 个版本，另保留所有在用版本。')+'</p>',action('artifact-policy','设置保留策略'))+panel('版本组合',link('versions','查看固定版本与制品引用'));
+      break;
+    case 'versions':
+      subtitle='一个版本组合固定它所包含的组件与发布包。';
+      body=panel('版本组合（2）',table(['版本','组件数量','组件及固定制品','关联记录'],versions.map(v=>[
+        '<strong>'+v+'</strong>','1',expand('查看订单 API',[['组件',app],['固定制品',pkg(v)],['平台','Linux / amd64']]),
+        link('releases','查看发布记录')
+      ])),openForm('version','创建版本组合','',true))+panel('相关配置',links([['artifacts','查看项目制品'],['artifact-reference','查看部署单元的制品引用']]),again);
+      break;
+    case 'environments':
+      subtitle='按环境管理目标、变量及发布权限。';
+      body=panel('环境（2）',table(['环境','部署单元','已绑定资产','最近成功版本','详情'],envs.map(e=>[
+        '<strong>'+e.name+'</strong>',link('units',unit(e)),link(forEnv('targets',e),e.hosts.length+' 台'),esc(latest(e)?.version||'暂无成功记录'),
+        links([[forEnv('variables',e),'环境变量'],[forEnv('environment-access',e),'环境权限']])+openForm('environment','编辑环境',e.id)
+      ])),openForm('environment','新建环境','',true));
+      break;
+    case 'units':
+      subtitle='每个部署单元描述一个组件在一个环境中的运行方式。';
+      body=panel('部署单元（2）',table(['部署单元','系统 / 架构','运行方式','目标资产','配置与发布'],envs.map(e=>[
+        '<strong>'+unit(e)+'</strong>','Linux / amd64','systemd 服务',link(forEnv('targets',e),e.hosts.length+' 台'),
+        links([[forEnv('artifact-reference',e),'制品引用'],[forEnv('runtime',e),'运行配置'],['plans','发布计划']])+openForm('unit','编辑部署单元',e.id)
+      ])),openForm('unit','新建部署单元','',true));
+      break;
+    case 'targets':
+      subtitle='查看当前账号有权访问的绑定资产。';
+      body=scoped('目标资产',table(['目标名称','部署单元','系统 / 架构','资产授权'],env.hosts.map(host=>[
+        '<strong>'+host+'</strong>',unit(env),'Linux / amd64',badge('已授权','env')
+      ])))+panel('关联配置',links([['units','返回部署单元'],[forEnv('runtime',env),'运行配置'],['plans','查看发布计划']]));
+      break;
+    case 'runtime':
+      subtitle='查看目标机上服务的启动方式及部署目录。';
+      body=scoped('运行配置',def([['组件',app],['运行方式','systemd 服务'],['服务名','order-api.service'],...uxRuntimeSummary(env.id)]))+
+        panel('准备和审查方案','<div class="actions">'+action('rt-context','AI 协助准备方案')+action('rt-template','从语言模板填写')+action('rt-history','已审查的方案版本')+'</div><p class="hint">离线示例使用本页样本生成草稿和版本，刷新页面会清除示例版本。</p>')+
+        panel('关联配置',links([[forEnv('variables',env),'环境变量'],[forEnv('artifact-reference',env),'制品引用'],['plans','查看发布计划']]));
+      break;
+    case 'artifact-reference':
+      subtitle='查看部署单元当前选择的固定发布包。';
+      body=scoped('制品引用',def([['固定制品',pkg('1.8.2')],['组件',app],['版本','1.8.2'],['目标平台','Linux / amd64'],['来源','订单仓库 · 构建 #128']]))+
+        panel('关联配置',links([['artifacts','查看所有制品'],['versions','版本组合'],['plans','查看发布计划']]),openForm('reference','更换制品',env.id,true));
+      break;
+    case 'variables': {
+      subtitle='按环境查看普通变量和密钥引用。';
+      const rows=[['LOG_LEVEL','普通值',env.id==='prod'?'warn':'debug']];
+      if(env.id==='test') rows.push(['APP_SECRET','密钥引用',link('settings','APP_SECRET · v1')]);
+      body=scoped('环境变量',table(['名称','类型','值 / 固定引用'],rows))+
+        panel('关联配置',links([['settings','项目密钥'],[forEnv('environment-access',env),'查看环境权限']]));
+      break;
+    }
+    case 'environment-access':
+      subtitle='查看当前身份可执行的操作和环境的审批策略。';
+      body=scoped('环境权限',def([['当前角色','项目所有者'],['配置环境','允许'],['发布','允许'],['审批条件',env.approval],['运维','允许']]))+
+        panel('关联配置',links([['members','查看项目成员'],['plans','查看发布计划']]));
+      break;
+    default: return '';
+  }
+  return heading(titles[section],subtitle)+nav(route)+body;
+}
+
+const uxReviewedRuntime = {test:{versions:[],applied:0},prod:{versions:[],applied:0}};
+const uxTemplateDefaults = {directory:'/opt/order-api',entry:'bin/order-api',user:'orders',port:8080};
+let uxTemplateEdits;
+function uxRuntimeSummary(scope) {
+  const state=uxReviewedRuntime[scope], applied=state.versions[state.applied-1];
+  if(!applied) return [['部署目录',uxTemplateDefaults.directory],['启动程序',uxTemplateDefaults.entry]];
+  return [['部署目录',applied.directory],['启动程序',applied.entry],['服务账号',applied.user],['健康检查端口',applied.port],['本页应用的示例方案','v'+state.applied]];
+}
+function uxRuntimeDialog(state,scope,step,version=0) {
+  const env=scope==='prod'?'生产':'测试';
+  const type='Go · Linux x64 · systemd';
+  const requirements='核对目标机已有的服务账号、发布目录权限和本地健康检查端口。';
+  const end=(controls)=>'<div class="end">'+action('close','关闭')+controls+'</div>';
+  if(step==='context'){
+    showDialog('确认 AI 草稿上下文',def([['应用','订单 API'],['环境',env],['系统 / 架构','Linux / amd64'],['技术栈 / 部署方式','Go / systemd']])+
+      '<p class="hint">确认后使用固定样本演示草稿。此页不连接模型或目标机。</p>'+end(action('rt-draft','确认元数据并生成示例草稿','btn primary')));
+  } else if(step==='draft'){
+    showDialog('发布与环境准备草稿','<ol><li>环境准备：核对服务账户和应用目录权限。</li><li>发布：核对制品版本及摘要，确认程序入口。</li><li>健康检查：填写目标机本地端口并核对结果。</li><li>回退：确认上一可用版本与回退条件。</li></ol>'+
+      '<p class="hint">以下参数是待审查的示例值，导入后可以修改。</p><pre>'+esc(JSON.stringify(uxTemplateDefaults,null,2))+'</pre>'+end(action('rt-import','导入草稿参数到语言模板','btn primary')));
+  } else if(step==='edit'){
+    const p=uxTemplateEdits;
+    const fields=[['directory','部署目录'],['entry','程序入口'],['user','服务账号'],['port','健康检查端口']].map(([k,l])=>
+      '<label class="field">'+l+'<input required name="'+k+'" value="'+esc(p[k])+'" '+(k==='port'?'type="number" min="1" max="65535"':'maxlength="200"')+'></label>').join('');
+    showDialog('语言模板参数','<strong>'+type+'</strong><p class="hint">'+requirements+'</p><form id="rt-params">'+fields+end('<button class="btn primary" type="submit">生成配置预览</button>')+'</form>');
+  } else if(step==='preview'){
+    showDialog('审查语言模板预览',def([['环境',env],['模板',type],['部署目录',uxTemplateEdits.directory],['程序入口',uxTemplateEdits.entry],['服务账号',uxTemplateEdits.user],['本地端口',uxTemplateEdits.port]])+
+      '<p class="hint">'+requirements+'</p>'+end(action('rt-edit','返回修改')+action('rt-pin','确认并保存固定版本','btn primary')));
+  } else {
+    const count=state.versions.length;
+    if(!count){showDialog('已审查的方案版本','<p>'+env+'环境尚未固定方案。可以从语言模板生成预览，审查后保存。</p>'+end(action('rt-template','从语言模板填写','btn primary')));return;}
+    const revision=version||count, saved=state.versions[revision-1];
+    const options=state.versions.map((_,i)=>'<option value="'+(i+1)+'" '+(i+1===revision?'selected':'')+'>v'+(i+1)+'</option>').reverse().join('');
+    showDialog('已审查的方案版本','<label class="field">'+env+'环境 · 选择版本<select id="rt-version">'+options+'</select></label><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(saved,null,2))+'</pre><p class="hint">'+requirements+'</p>'+
+      end(action('rt-apply','应用到本页示例运行配置','btn primary',state.applied===revision)));
+  }
+}
+function uxRuntimeScope(){return here().split('/')[1]==='prod'?'prod':'test';}
+document.addEventListener('click',event=>{
+  const trigger=event.target.closest('[data-action^="rt-"]');
+  if(!trigger)return;
+  const scope=uxRuntimeScope(), state=uxReviewedRuntime[scope];
+  switch(trigger.dataset.action){
+    case 'rt-context': uxRuntimeDialog(state,scope,'context'); break;
+    case 'rt-draft': uxRuntimeDialog(state,scope,'draft'); break;
+    case 'rt-template': case 'rt-import': uxTemplateEdits={...uxTemplateDefaults}; uxRuntimeDialog(state,scope,'edit'); break;
+    case 'rt-edit': uxRuntimeDialog(state,scope,'edit'); break;
+    case 'rt-pin': state.versions.push(Object.freeze({...uxTemplateEdits})); uxRuntimeDialog(state,scope,'history'); break;
+    case 'rt-history': uxRuntimeDialog(state,scope,'history'); break;
+    case 'rt-apply':
+      state.applied=Number(document.querySelector('#rt-version').value);
+      closeDialog();render();msg('已将 v'+state.applied+' 应用到本页示例运行配置。');break;
+  }
+});
+document.addEventListener('submit',event=>{
+  if(event.target.id!=='rt-params')return;
+  event.preventDefault();
+  const data=new FormData(event.target);
+  uxTemplateEdits={directory:data.get('directory').trim(),entry:data.get('entry').trim(),user:data.get('user').trim(),port:Number(data.get('port'))};
+  for(const name of ['directory','entry','user']){
+    if(!uxTemplateEdits[name]){const input=event.target.elements.namedItem(name);input.value='';input.reportValidity();return;}
+  }
+  const scope=uxRuntimeScope();
+  uxRuntimeDialog(uxReviewedRuntime[scope],scope,'preview');
+});
+document.addEventListener('change',event=>{
+  if(event.target.id!=='rt-version')return;
+  const scope=uxRuntimeScope();
+  uxRuntimeDialog(uxReviewedRuntime[scope],scope,'history',Number(event.target.value));
+  document.querySelector('#rt-version').focus();
+});
+function uxAssetForm(kind, context) {
+  const env = context === 'prod' ? '生产' : '测试';
+  const input = (label,value='',placeholder='',optional=false) =>
+    '<label class="field">'+esc(label)+'<input name="'+esc(label)+'" maxlength="160" value="'+esc(value)+'" placeholder="'+esc(placeholder)+'" '+(optional?'':'required')+'></label>';
+  const select = (label,values,chosen=values[0],locked=false) =>
+    '<label class="field">'+esc(label)+'<select name="'+esc(label)+'" '+(locked?'disabled':'required')+'>'+values.map(v=>'<option '+(v===chosen?'selected':'')+'>'+esc(v)+'</option>').join('')+'</select></label>';
+  const artifact = () => select('固定制品',['order-api-1.8.2-linux-amd64.zip','order-api-1.8.1-linux-amd64.zip']);
+  const component = () => select('所属组件',['订单 API']);
+  const names = (label,name,slug) => input(label+'名称',name,'输入名称')+input(label+'标识',slug,'例如 order-worker');
+  let title, fields, note='';
+  switch(kind) {
+    case 'component':
+      title=context?'编辑组件':'新建组件';
+      fields=names('组件',context?'订单 API':'',context||'')+select('应用类型',['后端 API','前端站点','后台任务','桌面客户端'])+select('技术栈',['Go','Node.js','Python','.NET','自定义'])+input('说明','','用途或负责人',true);
+      break;
+    case 'environment':
+      title=context?'编辑环境':'新建环境';
+      fields=names('环境',context?env:'',context||'')+select('环境分类',['开发','测试','预发布','生产'],context?env:'测试')+input('说明','','说明这个环境的用途',true);
+      break;
+    case 'unit':
+      title=context?'编辑部署单元':'新建部署单元';
+      fields=names('部署单元',context?'订单 API · '+env:'',context?'order-api-'+context:'')+component()+
+        select('环境',['测试','生产'],env,!!context)+select('目标系统',['Linux','Windows'],'Linux',!!context)+select('架构',['amd64','arm64'],'amd64',!!context)+
+        select('运行方式',['systemd 服务','文件分发'],'systemd 服务',!!context)+input('说明','','填写部署用途',true);
+      if(context)note='当前单元已绑定制品和运行配置。要调整平台或运行方式，请先处理对应引用。';
+      break;
+    case 'source':
+      title='添加来源';
+      fields=input('来源名称','','例如 订单仓库')+component()+select('已授权连接',['GitHub Actions · 订单仓库连接'])+
+        input('仓库','','组织名/仓库名')+input('工作流文件','','例如 build-order-api.yml')+input('固定工作流版本','','例如 build-v1');
+      note='示例演示如何使用现有 GitHub 连接。外部凭据在项目设置中管理。';
+      break;
+    case 'import-build':
+      title='导入构建';
+      fields=select('已完成的构建',['#128 · 订单 API 1.8.2','#127 · 订单 API 1.8.1'])+input('保存为制品版本','1.8.2')+
+        select('目标平台',['Linux / amd64']);
+      note='版本和产物取自所选构建；实际导入时需核对固定的提交和文件摘要。';
+      break;
+    case 'upload':
+      title='上传制品';
+      fields=component()+input('制品版本','','例如 1.8.3')+select('声明系统',['Linux','Windows'])+select('声明架构',['amd64','arm64'])+
+        '<label class="field">ZIP 文件<input name="ZIP 文件" type="file" accept=".zip,application/zip"></label>';
+      note='可选择本地 ZIP 预览文件名，或留空使用示例包。原型仅展示所选文件的名称。';
+      break;
+    case 'version':
+      title='创建版本组合';
+      fields=input('组合版本','','例如 1.8.3-rc1')+component()+artifact()+input('说明','','本次版本的用途',true);
+      note='组合按组件和平台固定所选制品，供发布计划引用。';
+      break;
+    case 'reference':
+      title='更换制品';
+      fields=select('部署单元',['订单 API · '+env])+artifact();
+      break;
+    default: return;
+  }
+  showDialog(title,'<p class="hint">设计演示 · 可以填写表单并预览变更。</p><form id="asset-demo-form" data-kind="'+kind+'">'+
+    fields+(note?'<p class="hint">'+esc(note)+'</p>':'')+
+    '<div class="end">'+action('close','取消')+'<button class="btn primary" type="submit">预览变更</button></div></form><section id="asset-demo-summary" hidden></section>');
+}
+
+document.addEventListener('click', event => {
+  const opener=event.target.closest('[data-asset-form]');
+  if(opener){uxAssetForm(opener.dataset.assetForm,opener.dataset.assetContext);return;}
+  if(event.target.closest('[data-asset-back]')){
+    const form=document.querySelector('#asset-demo-form');
+    form.hidden=false;
+    document.querySelector('#asset-demo-summary').hidden=true;
+    form.querySelector('input,select')?.focus();
+  }
+});
+document.addEventListener('change', event => {
+  const field=event.target;
+  const form=field.form;
+  if(form?.id!=='asset-demo-form'||form.dataset.kind!=='unit'||field.name!=='目标系统')return;
+  const modes=field.value==='Windows'?['Windows 服务','文件分发']:['systemd 服务','文件分发'];
+  form.elements.namedItem('运行方式').innerHTML=modes.map(v=>'<option>'+esc(v)+'</option>').join('');
+});
+document.addEventListener('submit',event=>{
+  const form=event.target;
+  if(form.id!=='asset-demo-form')return;
+  event.preventDefault();
+  const fields=[...form.elements].filter(el=>el.name).map(el=>[el.name,
+    el.type==='file'?(el.files?.[0]?.name||'order-api-example.zip（示例文件）'):(el.value||'—')]);
+  const summary=document.querySelector('#asset-demo-summary');
+  form.hidden=true;
+  summary.innerHTML='<h3 tabindex="-1">变更预览</h3>'+def(fields)+'<p class="hint">仅预览本次填写的配置，项目示例数据未变更。</p><div class="end"><button type="button" class="btn" data-asset-back>返回修改</button>'+action('close','关闭预览','btn primary')+'</div>';
+  summary.hidden=false;
+  summary.querySelector('h3').focus();
+});
+
+
+const uxBookings = [];
+const uxMembers = [
+  {name:'release-owner', role:'所有者'},
+  {name:'build-maintainer', role:'维护者'},
+  {name:'qa-reader', role:'查看者'}
+];
+let uxGrantEnabled = true;
+let uxBatchSize = 1;
+let uxPreflightTime = '11 月 25 日 16:20';
+
+function uxOpsTable(headers, rows) {
+  const titles = headers.map(name => '<th scope="col">'+esc(name)+'</th>').join('');
+  const body = rows.map(row => '<tr>'+row.map(cell => '<td>'+cell+'</td>').join('')+'</tr>').join('');
+  return '<div class="scroll"><table><thead><tr>'+titles+'</tr></thead><tbody>'+body+'</tbody></table></div>';
+}
+function uxOps(route) {
+  const recordLink = '<a href="#detail/R-018">R-018 执行记录</a>';
+  const sourcePlan = '<a href="#plans">订单 API · 测试 · 1.8.1</a>';
+  switch(route) {
+    case 'plans':
+      return heading('发布计划','以固定版本、目标和配置为单位检查、审批和执行。',action('new-release','发起发布','btn primary'))+nav(route)
+        +panel('固定计划',uxOpsTable(['计划','发布版本','目标','执行记录'],[
+          ['订单 API · 测试发布','1.8.1','test-api-01',recordLink]
+        ]))
+        +panel('计划操作','<div class="actions"><a class="btn" href="#checks">预检与审批</a><a class="btn" href="#rollouts">分批发布</a><a class="btn" href="#recovery">中断恢复与配置漂移</a><a class="btn" href="#releases">全部发布记录</a></div>');
+    case 'rollouts': {
+      const rows = ['prod-api-01','prod-api-02'].map((name,i) =>
+        ['第 '+(Math.floor(i/uxBatchSize)+1)+' 批', name, badge('未执行')]);
+      return heading('分批发布','预览订单 API 的生产发布顺序，确认每批范围和验收条件。')+nav(route)
+        +panel('编排预览','<label class="field short">每批最多目标<select id="ux-ops-size"><option value="1" '+(uxBatchSize===1?'selected':'')+'>1 台</option><option value="2" '+(uxBatchSize===2?'selected':'')+'>2 台</option></select></label>'
+          +uxOpsTable(['批次','目标主机','执行状态'],rows))
+        +panel('本次分批条件',def([['流量策略','分批停机发布'],['每批容许失败','0 台'],['批外最低健康实例',uxBatchSize===1?'1 台':'0 台'],['开放批次前','确认生产计划审批、实际健康容量和外部流量状态'],['完成一批后','核对目标回执，验收本批，再开放下一批']])
+          +'<p class="hint">预览使用两台示例目标。正式编排需要同一环境、同一发布版本的固定计划。</p>', '<a href="#plans">查看固定计划</a>');
+    }
+    case 'schedules': {
+      const rows = uxBookings.map((b,i)=>[esc(b.name),esc(b.when.replace('T',' ')),sourcePlan,badge(b.cancelled?'已取消':'等待触发',b.cancelled?'muted':'warn'),
+        b.cancelled?'—':action('ux-cancel-booking-'+i,'取消预约','link')]);
+      return heading('定时晋级','预约核验测试计划并创建生产晋级草案，生产执行另行审批。',action('ux-new-booking','新建预约','btn primary'))+nav(route)
+        +panel('晋级预约',rows.length?uxOpsTable(['预约名称','预约时间（本地）','来源计划','状态','操作'],rows):
+          '<p>当前没有预约。选择已成功发布的测试计划，再指定希望生成生产草案的时间。</p>')
+        +panel('可用晋级来源',uxOpsTable(['来源计划','成功回执','生产部署单元'],[[sourcePlan,recordLink,'订单 API · 生产']]));
+    }
+    case 'webhooks':
+      return heading('发布计划 Webhook','外部系统可通过签名投递，请求从测试计划生成生产晋级草案。',action('new-hook','新建 Webhook','btn primary'))+nav(route)
+        +panel('Webhook 规则',uxOpsTable(['规则名称','来源计划','签名密钥','状态'],hooks.map(h=>[
+          esc(h.name),sourcePlan,esc(h.key)+' · v'+Number(h.version),badge('已启用','good')
+        ])))
+        +panel('发送端接入','<details><summary>查看签名与投递要求</summary><p>为每次投递分配唯一 ID，重试时沿用该 ID。发送端使用规则绑定的密钥版本签名，并携带投递时间。平台核验签名、时间和来源计划的成功回执。</p></details><p class="hint">创建规则时可就地生成签名密钥，并将该版本绑定到规则。</p>','<a href="#settings">管理项目密钥</a>');
+    case 'grants':
+      return heading('服务客户端授权','限定可申请生产晋级草案的 OAuth 客户端、来源计划和生产部署单元。')+nav(route)
+        +panel('客户端授权',uxOpsTable(['客户端','来源计划','生产部署单元','状态','操作'],[
+          ['订单构建服务',sourcePlan,'订单 API · 生产',badge(uxGrantEnabled?'已启用':'已撤销',uxGrantEnabled?'good':'muted'),
+            action(uxGrantEnabled?'ux-confirm-revoke':'ux-confirm-grant',uxGrantEnabled?'撤销示例授权':'重新授权','link')]
+        ]))
+        +panel('调用范围',def([['客户端标识','order-build-ci（示例）'],['允许的操作','申请订单 API 的生产晋级草案'],['调用时复核','客户端身份、有效授权及来源计划的成功回执'],['生成草案后','由人员按生产环境策略提交审批并执行']]));
+    case 'members':
+      return heading('项目成员','项目角色决定在订单服务中的管理权限；环境操作权限按环境配置。',
+        action('ux-new-member','添加成员','btn primary'))+nav(route)
+        +panel('成员与角色',uxOpsTable(['账号','项目角色','可执行操作','账号状态'],uxMembers.map(m=>[
+          esc(m.name),esc(m.role),m.role==='所有者'?'管理项目、密钥与成员':m.role==='维护者'?'维护项目配置':'查看授权范围内的资源',badge('启用','good')
+        ])),'<a href="#environment-access">查看环境权限</a>');
+    case 'checks':
+      return heading('预检与审批','订单 API · 测试 · 1.8.1')+nav(route)
+        +panel('控制面预检',uxOpsTable(['检查项','结果','说明'],[
+          ['发布包',badge('通过','good'),'订单 API · 1.8.1，Linux x64'],
+          ['目标授权',badge('通过','good'),'当前操作员可以访问 test-api-01'],
+          ['运行配置',badge('通过','good'),'与固定计划一致']
+        ])+'<p class="hint">示例报告时间：'+esc(uxPreflightTime)+'。执行时重新核验目标授权及主机状态。</p>',action('ux-preflight','模拟重新预检'))
+        +panel('审批状态',def([['测试环境','此示例测试计划免审批'],['生产环境','在固定生产计划上申请审批，再由获授权的人员确认执行']]),'<a href="#plans">查看发布计划</a>');
+    case 'recovery':
+      return heading('中断恢复与配置漂移','订单 API · 测试 · 1.8.1')+nav(route)
+        +panel('计划与现场',uxOpsTable(['对象','最近证据','核验结果'],[
+          ['test-api-01',recordLink,badge('发布成功','good')],
+          ['计划配置','固定计划的制品与配置',badge('快照一致','env')]
+        ]))
+        +panel('中断处理','<details><summary>查看回执缺失时的处理步骤</summary><ol><li>打开对应目标的运行记录，核实 Agent 的实际回执。</li><li>核对软件版本、配置与目标健康状态。证据不足时保留「待核实」。</li><li>根据已核实的结果继续批次，或由有权限的操作员选择可用的恢复动作。</li></ol></details>','<a href="#rollouts">查看分批进度</a>');
+  }
+  return '';
+}
+document.addEventListener('change', event => {
+  if(event.target.id !== 'ux-ops-size') return;
+  uxBatchSize = Number(event.target.value) === 2 ? 2 : 1;
+  render();
+  document.querySelector('#ux-ops-size').focus();
+});
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-action^="ux-"]');
+  if(!button) return;
+  const id = button.dataset.action;
+  if(id === 'ux-new-booking') {
+    showDialog('新建晋级预约','<form id="ux-booking-form">'
+      +'<label class="field">预约名称<input name="name" maxlength="64" required value="订单 API 晋级"></label>'
+      +def([['来源','订单 API · 测试 · 1.8.1'],['目标','订单 API · 生产']])
+      +'<label class="field">预约时间（浏览器本地时间）<input type="datetime-local" name="when" required></label>'
+      +'<div class="end">'+action('close','取消')+'<button class="btn primary">保存示例预约</button></div></form>');
+  } else if(id.startsWith('ux-cancel-booking-')) {
+    const i = Number(id.slice('ux-cancel-booking-'.length));
+    showDialog('取消晋级预约','<p>取消「'+esc(uxBookings[i].name)+'」后将结束等待。</p><div class="end">'+action('close','保留预约')+action('ux-end-booking-'+i,'确认取消','btn primary')+'</div>');
+  } else if(id.startsWith('ux-end-booking-')) {
+    uxBookings[Number(id.slice('ux-end-booking-'.length))].cancelled = true;
+    closeDialog(); render(); msg('预约已取消。');
+  } else if(id === 'ux-confirm-revoke' || id === 'ux-confirm-grant') {
+    const label = uxGrantEnabled?'撤销授权':'授权申请草案';
+    showDialog(label,'<p>'+ (uxGrantEnabled?'撤销后，订单构建服务将失去此项生产晋级草案申请权限。':'订单构建服务可使用固定测试计划申请订单 API 的生产晋级草案。')+'</p><div class="end">'+action('close','返回')+action('ux-change-grant',label,'btn primary')+'</div>');
+  } else if(id === 'ux-change-grant') {
+    uxGrantEnabled = !uxGrantEnabled;
+    closeDialog(); render(); msg(uxGrantEnabled?'示例授权已启用。':'示例授权已撤销。');
+  } else if(id === 'ux-new-member') {
+    showDialog('添加示例成员','<form id="ux-member-form"><label class="field">账号名称<input name="name" required maxlength="64" placeholder="例如 release-reviewer"></label>'
+      +'<label class="field">项目角色<select name="role"><option>查看者</option><option>维护者</option></select></label>'
+      +'<div class="end">'+action('close','取消')+'<button class="btn primary">添加成员</button></div></form>');
+  } else if(id === 'ux-preflight') {
+    uxPreflightTime = '刚刚';
+    render(); msg('示例预检完成，3 项检查通过。');
+  }
+});
+document.addEventListener('submit', event => {
+  const form = event.target;
+  if(form.id !== 'ux-booking-form' && form.id !== 'ux-member-form') return;
+  event.preventDefault();
+  const accountOrTitle = form.elements.namedItem('name');
+  const name = accountOrTitle.value.trim();
+  if(!name) {accountOrTitle.value='';accountOrTitle.reportValidity();return;}
+  if(form.id === 'ux-booking-form') {
+    const when = form.elements.namedItem('when');
+    if(!(new Date(when.value).getTime() > Date.now())) {
+      when.setCustomValidity('请选择将来的时间。');when.reportValidity();when.setCustomValidity('');return;
+    }
+    uxBookings.unshift({name,when:when.value,cancelled:false});
+  } else {
+    if(uxMembers.some(member=>member.name===name)) {
+      accountOrTitle.setCustomValidity('该账号已在项目中。');accountOrTitle.reportValidity();accountOrTitle.setCustomValidity('');return;
+    }
+    uxMembers.push({name,role:form.elements.namedItem('role').value});
+  }
+  closeDialog();render();msg(form.id==='ux-booking-form'?'已保存示例晋级预约。':'示例成员已添加。');
+});
+
+const reviewMatrix = [
+ {
+  "route": "projects",
+  "title": "项目目录与资料",
+  "actions": [
+   "按名称、标识或说明搜索",
+   "使用中、已归档和全部筛选",
+   "翻页",
+   "刷新列表",
+   "查看项目资料",
+   "打开项目配置"
+  ],
+  "demo": [
+   "查看项目及角色",
+   "进入项目概览"
+  ],
+  "detail": "项目行提供角色、说明、状态和更新时间。详情保留标识、创建时间与说明；空列表区分无匹配和没有归档项目。",
+  "source": "src/pages/project-release/ProjectsPage.tsx"
+ },
+ {
+  "route": "projects",
+  "title": "项目生命周期",
+  "actions": [
+   "新建项目",
+   "编辑项目",
+   "归档项目",
+   "恢复项目"
+  ],
+  "demo": [],
+  "detail": "新建和编辑填写名称、标识和说明。编辑按角色提供，归档和恢复需所有者确认，归档后配置只读。",
+  "source": "src/pages/project-release/ProjectsPage.tsx"
+ },
+ {
+  "route": "overview",
+  "title": "项目配置概览",
+  "actions": [
+   "查看标识、角色和状态",
+   "刷新配置",
+   "读取失败重试",
+   "查看组件、环境、部署单元计数",
+   "进入可用模块"
+  ],
+  "demo": [
+   "查看项目摘要与计数",
+   "从计数和栏目打开模块",
+   "刷新示例配置"
+  ],
+  "detail": "原配置页按服务能力、角色和环境授权提供入口，归档时展示只读提示。刷新应同时更新当前可见配置和计数。",
+  "source": "src/pages/project-release/ProjectConfigurationPage.tsx"
+ },
+ {
+  "route": "components",
+  "title": "组件管理",
+  "actions": [
+   "查看组件",
+   "新建组件",
+   "编辑组件",
+   "删除组件"
+  ],
+  "demo": [
+   "查看组件及关联配置",
+   "新建与编辑表单预览"
+  ],
+  "detail": "维护名称、标识、说明、应用类型和匹配的技术栈。被部署单元或计划引用时，删除前须先处理引用。",
+  "source": "src/pages/project-release/ProjectConfigurationPage.tsx"
+ },
+ {
+  "route": "sources",
+  "title": "GitHub 与 Jenkins 固定来源",
+  "actions": [
+   "查看和刷新来源",
+   "添加 GitHub Actions 来源",
+   "下载 GitHub 工作流模板",
+   "添加 Jenkins 来源",
+   "选择固定凭据版本",
+   "启用来源",
+   "停用来源"
+  ],
+  "demo": [
+   "查看来源配置",
+   "添加 GitHub 来源表单预览",
+   "进入外部凭据"
+  ],
+  "detail": "GitHub 手动构建使用 nt-release.yml 和不可变 Release 标签；Jenkins 选择允许的地址、任务和用户名。来源与凭据版本固定，轮换可创建替代来源。启停来源保留既有制品。",
+  "source": "src/pages/project-release/ProjectSourcesPanel.tsx"
+ },
+ {
+  "route": "sources",
+  "title": "外部构建制品导入与历史",
+  "actions": [
+   "导入已完成的 GitHub 构建",
+   "导入已完成的 Jenkins 构建",
+   "填写并校验 ZIP 摘要与平台",
+   "查看导入历史",
+   "复制导入摘要"
+  ],
+  "demo": [
+   "导入构建表单预览"
+  ],
+  "detail": "按来源锁定构建号；GitHub 另选 Artifact ID、40 位提交 SHA，Jenkins 选择归档 ZIP 相对路径。两者均核验预期 SHA-256。历史保留时间、构建编号、摘要及制品已保存或已删除状态。",
+  "source": "src/pages/project-release/ProjectSourcesPanel.tsx"
+ },
+ {
+  "route": "builds",
+  "title": "远端构建与核实",
+  "actions": [
+   "按来源查看和刷新构建",
+   "手动触发",
+   "复制 GitHub 源码提交",
+   "核实状态",
+   "请求取消",
+   "查看日志及截断提示",
+   "从成功构建导入制品"
+  ],
+  "demo": [
+   "查看示例构建结果",
+   "从记录打开制品"
+  ],
+  "detail": "GitHub 手动启动使用完整源码提交，Jenkins 对应固定任务。取消后等待上游确认；未知状态可核实，恢复后隔离的记录限制操作。日志仅限有管理权限的成员。",
+  "source": "src/pages/project-release/ProjectBuildsPanel.tsx"
+ },
+ {
+  "route": "artifacts",
+  "title": "ZIP 上传、下载和清理",
+  "actions": [
+   "查看内容可用性、容量与引用",
+   "上传 ZIP",
+   "下载 ZIP",
+   "删除未引用制品",
+   "刷新列表",
+   "保存或关闭按组保留策略"
+  ],
+  "demo": [
+   "上传表单预览",
+   "下载演示 ZIP",
+   "删除未引用的示例制品",
+   "阻止删除被引用版本",
+   "预览清理范围并应用示例策略"
+  ],
+  "detail": "按组件、系统、架构保留最新 N 个制品，0 关闭清理，所有在用项保留。保存策略和后续上传或导入可能永久清理超量旧包。上传要核对 SHA-256 和配额。",
+  "source": "src/pages/project-release/ProjectArtifactsPanel.tsx"
+ },
+ {
+  "route": "artifacts",
+  "title": "制品的平台检查与证据",
+  "actions": [
+   "查看检查结果",
+   "重新检查制品",
+   "展开文件证据、汇总和首个冲突",
+   "查看截断与内容缺失提示"
+  ],
+  "demo": [
+   "查看包信息和声明平台",
+   "打开模拟复检报告，查看样例 ZIP 的大小及 SHA-256"
+  ],
+  "detail": "文件报告区分头信息匹配、无原生证据、需复核、冲突、未检查。明确平台冲突阻断，匹配头信息不能证明可在目标机运行。重新检查入口位于制品列表。",
+  "source": "src/pages/project-release/ArtifactPlatformReport.tsx"
+ },
+ {
+  "route": "versions",
+  "title": "固定版本组合",
+  "actions": [
+   "刷新组合",
+   "创建多制品组合",
+   "查看计划引用数",
+   "查看组合和条目 ID、摘要及文件报告",
+   "复制摘要",
+   "删除未被计划引用的组合"
+  ],
+  "demo": [
+   "创建单制品组合表单预览",
+   "展开固定包条目",
+   "进入发布记录"
+  ],
+  "detail": "固定条目按组件与系统、架构唯一。最多 32 项。组合创建后保持不可变；删除未引用组合释放引用，保留制品文件。",
+  "source": "src/pages/project-release/ProjectVersionsPanel.tsx"
+ },
+ {
+  "route": "environments",
+  "title": "环境目录",
+  "actions": [
+   "查看环境",
+   "新建环境",
+   "编辑环境及分类",
+   "删除环境",
+   "进入环境权限和变量"
+  ],
+  "demo": [
+   "查看环境及最近成功版本",
+   "新建和编辑表单预览",
+   "进入变量及权限"
+  ],
+  "detail": "项目所有者或具备配置授权的维护者可操作；被部署单元或计划引用时须先处理引用。",
+  "source": "src/pages/project-release/ProjectConfigurationPage.tsx"
+ },
+ {
+  "route": "variables",
+  "title": "环境变量与版本化密钥引用",
+  "actions": [
+   "查看和刷新变量",
+   "新增变量",
+   "编辑变量",
+   "移除变量",
+   "选择普通值或固定密钥版本"
+  ],
+  "demo": [
+   "切换测试与生产环境",
+   "查看普通值和固定密钥引用"
+  ],
+  "detail": "普通值对可见成员展示；密钥只显示名称与固定版本。修改、移除按当前配置版本提交。",
+  "source": "src/pages/project-release/EnvironmentVariablesPanel.tsx"
+ },
+ {
+  "route": "environment-access",
+  "title": "环境授权策略",
+  "actions": [
+   "查看我的四类权限",
+   "查看审批要求及默认或独立策略",
+   "编辑授权成员",
+   "设置审批要求",
+   "保存或取消"
+  ],
+  "demo": [
+   "按环境查看示例权限与审批条件"
+  ],
+  "detail": "所有者分别配置环境配置、发布、审批、运维权限。查看者可被选为审批人；生产必须审批。保存策略会影响旧计划有效性。",
+  "source": "src/pages/project-release/EnvironmentAccessPanel.tsx"
+ },
+ {
+  "route": "units",
+  "title": "部署单元配置",
+  "actions": [
+   "查看单元",
+   "新建单元",
+   "编辑单元",
+   "删除单元",
+   "进入目标资产、制品引用、运行配置和计划"
+  ],
+  "demo": [
+   "查看部署关系",
+   "新建和编辑表单预览",
+   "进入四个关联入口"
+  ],
+  "detail": "创建需已有组件和环境，按组件、技术栈、系统筛选运行方式。变更组件、环境或平台前，处理现有运行配置与制品引用。删除有计划引用的单元会被阻止。",
+  "source": "src/pages/project-release/ProjectConfigurationPage.tsx"
+ },
+ {
+  "route": "targets",
+  "title": "目标资产绑定与授权检查",
+  "actions": [
+   "查看已关联资产",
+   "展开检查项",
+   "重新检查",
+   "搜索并分页选择候选",
+   "关联资产",
+   "解除关联"
+  ],
+  "demo": [
+   "切换环境查看已关联资产与授权状态"
+  ],
+  "detail": "候选只展示当前启用且有权访问的资产；绑定时重新校验。撤权后隐去资产信息，未知或受阻项保留状态。解除绑定不操作目标机。",
+  "source": "src/pages/project-release/ProjectTargetsPanel.tsx"
+ },
+ {
+  "route": "artifact-reference",
+  "title": "部署单元固定制品",
+  "actions": [
+   "查看当前引用、摘要和可用性",
+   "刷新引用",
+   "选择、更换、保存或取消",
+   "解除制品引用",
+   "查看文件头检查报告"
+  ],
+  "demo": [
+   "按环境查看固定包",
+   "更换制品表单预览"
+  ],
+  "detail": "候选匹配组件、系统和架构，并要求内容可用且无已知冲突。保存复核摘要和文件头。解除引用保留制品与远端应用。",
+  "source": "src/pages/project-release/UnitArtifactPanel.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "运行参数与健康检查",
+  "actions": [
+   "查看运行配置",
+   "刷新运行配置",
+   "首次配置与编辑",
+   "添加或移除有序参数",
+   "设置启动和停止超时",
+   "设置任务运行超时",
+   "配置本机健康检查",
+   "保存运行配置",
+   "清除运行配置",
+   "下载 IIS 反代站点配置包"
+  ],
+  "demo": [
+   "查看运行配置"
+  ],
+  "detail": "按单元选择可执行文件、工作目录、独立参数及超时；可选择无检查、TCP 或 HTTP(S)，设置端口、路径、期望状态和重试条件。清除定义保留主机上的运行状态。站点配置包仅在满足 IIS 反代配置时可下载。",
+  "source": "src/pages/project-release/UnitRuntimePanel.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "按部署模式填写专用配置",
+  "actions": [
+   "设置发布目录与版本保留",
+   "设置 systemd 服务与数据持久化",
+   "配置 Windows 服务托管方式",
+   "配置服务账号及进程树上限",
+   "配置 IIS 站点与应用池",
+   "增删 IIS 站点绑定",
+   "设置 HTTPS 证书与 SNI",
+   "设置本机反代端口"
+  ],
+  "demo": [],
+  "detail": "按单元展示发布根目录和保留策略。systemd 设置用户、组、自启、重启策略和持久化。Windows 区分原生 SCM 与包装器。IIS 支持站点、池、CLR、管道、协议、地址、端口、主机名和证书绑定。",
+  "source": "src/pages/project-release/DeploymentConfigFields.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "Linux Compose 运行配置",
+  "actions": [
+   "增删容器服务",
+   "固定镜像摘要",
+   "配置运行身份及资源限额",
+   "配置自动重启",
+   "增删启动参数",
+   "增删端口映射"
+  ],
+  "demo": [],
+  "detail": "服务使用镜像摘要及非 root UID/GID；定义内存、CPU、进程数上限、启动参数和端口映射的监听地址、端口及协议。最多 16 个服务。",
+  "source": "src/pages/project-release/ComposeConfigFields.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "AI 协助准备方案",
+  "actions": [
+   "预览并确认单元上下文",
+   "生成发布与环境准备草稿",
+   "在个人对话查看草稿"
+  ],
+  "demo": [
+   "预览并确认单元上下文",
+   "生成发布与环境准备草稿"
+  ],
+  "detail": "部署单元能力和 AI 聊天均可用时显示。由操作者确认系统、架构、技术栈和准备要求，草稿区分准备、发布、健康检查及回退；复核后可将结构化参数送入语言模板。",
+  "source": "src/pages/project-release/ProjectAIDraftPanel.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "语言模板预览与固定方案",
+  "actions": [
+   "选择适用语言模板",
+   "查看准备要求",
+   "导入 AI 草稿参数",
+   "生成配置预览",
+   "返回修改",
+   "填入运行配置表单",
+   "确认并保存固定版本"
+  ],
+  "demo": [
+   "查看准备要求",
+   "导入 AI 草稿参数",
+   "生成配置预览",
+   "返回修改",
+   "确认并保存固定版本"
+  ],
+  "detail": "模板根据宿主和平台显示入口、目录、解释器、账号、端口、服务和运行时消费方。导入结构化参数时校验键和值。普通模板预览可填入表单；环境模板通过审查版本应用。",
+  "source": "src/pages/project-release/RuntimeTemplatePanel.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "已审查方案版本",
+  "actions": [
+   "选择已审查版本",
+   "查看配置及准备要求",
+   "复制固定摘要",
+   "应用到运行配置"
+  ],
+  "demo": [
+   "选择已审查版本",
+   "查看配置及准备要求",
+   "应用到运行配置"
+  ],
+  "detail": "显示方案版本、模板、生成时间、配置及 SHA-256。单元版本发生变化时要求重新核对，后续发布计划绑定所选版本与摘要。",
+  "source": "src/pages/project-release/TemplateVersionPanel.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "任务成功条件",
+  "actions": [
+   "启用结果契约",
+   "增删成功退出码",
+   "增删必需结果文件"
+  ],
+  "demo": [],
+  "detail": "任务单元可定义成功退出码及相对结果文件路径。按平台校验退出码范围，结果归档依该契约核查。",
+  "source": "src/pages/project-release/TaskResultFields.tsx"
+ },
+ {
+  "route": "runtime",
+  "title": "任务调度策略与预览",
+  "actions": [
+   "选择调度归属",
+   "配置 Cron 和 IANA 时区",
+   "选择漏跑策略",
+   "预览下次触发时间"
+  ],
+  "demo": [],
+  "detail": "每个任务只选手动、平台或操作系统一种调度归属。平台调度允许跳过漏跑或合并补跑一次，遇到重叠触发时跳过。",
+  "source": "src/pages/project-release/TaskScheduleFields.tsx"
+ },
+ {
+  "route": "plans",
+  "title": "任务目标绑定与运行占用",
+  "actions": [
+   "选择目标及本人审批",
+   "下载专用登记凭据",
+   "查看登记和触发记录",
+   "运行一次",
+   "核实并解除占用",
+   "撤销登记凭据"
+  ],
+  "demo": [],
+  "detail": "登记凭据仅下载一次。非系统调度且已登记、空闲的绑定可运行一次。核实目标机任务和子进程都已结束后，可将未决运行标为未知并释放占用。",
+  "source": "src/pages/project-release/TaskBindingsPanel.tsx"
+ },
+ {
+  "route": "plans",
+  "title": "固定发布计划与快照",
+  "actions": [
+   "选择版本组合",
+   "创建并保存计划定义",
+   "取消创建",
+   "从已验证计划晋级",
+   "刷新计划列表",
+   "查看计划详情",
+   "查看固定快照",
+   "删除计划定义"
+  ],
+  "detail": "按部署单元创建固定快照，核对组件、环境、目标、运行配置、普通变量及密钥版本。生产晋级选择匹配的测试或预发布成功来源。删除释放定义引用。原型展示示例计划与部分运行快照，向导保存的是演示草稿。",
+  "source": "src/pages/project-release/UnitPlansPanel.tsx",
+  "demo": [
+   "选择版本组合",
+   "查看计划详情",
+   "查看固定快照"
+  ]
+ },
+ {
+  "route": "plans",
+  "title": "Linux 文件、Compose 与 Windows IIS 发布",
+  "actions": [
+   "选择固定资产和审批",
+   "创建并发布",
+   "开始排队运行",
+   "取消运行或停止等待",
+   "刷新运行",
+   "查看运行详情与事件",
+   "核实已完成结果",
+   "确认已激活文件或已部署容器/站点",
+   "核实当前容器或站点状态",
+   "预览并生成回退计划"
+  ],
+  "detail": "各模式核对文件、容器或 IIS 站点，恢复时补全回执。回退先预览历史制品与修订，再生成新计划按当前策略审批执行。详情同时展示确认时间及本地版本清理情况。",
+  "source": "src/pages/project-release/PlanFileRunPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "Linux systemd 发布与独立运行时准备",
+  "actions": [
+   "选择目标与有效审批",
+   "创建并发布",
+   "准备独立运行时包",
+   "检查目标前置条件",
+   "开始排队运行",
+   "取消运行或停止等待",
+   "刷新运行",
+   "查看运行详情与执行步骤",
+   "核实已完成结果",
+   "预览并生成服务回退计划"
+  ],
+  "detail": "检查服务账号、目录权限、制品入口、磁盘及运行时等前置条件。运行详情关联健康制品、修订、清理状态、步骤和操作事件。原型演示通用发布及示例回执；专属运维和真实执行另行处理。",
+  "source": "src/pages/project-release/PlanServiceRunPanel.tsx",
+  "demo": [
+   "选择目标与有效审批",
+   "创建并发布"
+  ]
+ },
+ {
+  "route": "plans",
+  "title": "systemd 实际运行状态",
+  "actions": [
+   "检查实际状态",
+   "刷新实际状态",
+   "查看健康与自启动一致性"
+  ],
+  "detail": "显示 Agent 现场观测，以及服务运行、健康检查和自启动配置偏差。",
+  "source": "src/pages/project-release/ServiceRuntimePanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "systemd 当前启动实例日志",
+  "actions": [
+   "查看当前服务日志",
+   "手动刷新日志",
+   "开关每五秒自动刷新"
+  ],
+  "detail": "日志来自当前启动实例，显示查询时间、脱敏后的最近内容及截断标识。",
+  "source": "src/pages/project-release/ServiceLogPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "systemd 服务操作记录",
+  "actions": [
+   "查看或刷新操作记录",
+   "启动服务",
+   "停止服务",
+   "重启服务",
+   "执行排队操作",
+   "取消操作",
+   "核对结果",
+   "结束中断操作"
+  ],
+  "detail": "针对当前受管服务操作，启停记录独立于发布运行。中断或未知的操作先核对已落盘记录和现场状态。",
+  "source": "src/pages/project-release/ServiceOperationsPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "Windows 服务发布及运行时包准备",
+  "actions": [
+   "选择资产及有效审批",
+   "发布 Windows 服务",
+   "准备 Windows 运行时包",
+   "展开运行回执与步骤",
+   "请求停止",
+   "核实结果",
+   "查询实际服务状态",
+   "读取或刷新当前进程日志"
+  ],
+  "detail": "服务发布与运行时准备共享 Windows 运行历史。显示健康制品摘要、服务修订、旧版本清理和当前进程日志。停止等待后按回执与状态核验。",
+  "source": "src/pages/project-release/PlanWindowsRunsPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "Windows 服务、IIS 站点与 Compose 容器运维",
+  "actions": [
+   "查看实例操作历史",
+   "启动实例",
+   "停止实例",
+   "重启实例",
+   "核实当前状态"
+  ],
+  "detail": "共用入口随发布模式呈现为服务、站点或容器管理。对运行记录绑定的实例发起权限允许的动作，中断或超时后按该记录核验。",
+  "source": "src/pages/project-release/WindowsOperationsButton.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "下载 Windows 安装定义",
+  "actions": [
+   "选择安装目标资产",
+   "下载 Windows 安装定义"
+  ],
+  "detail": "适用于 Windows 桌面或文件计划，需配置一致、完整目标、无环境变量；需要审批时绑定申请人的有效审批。",
+  "source": "src/pages/project-release/WindowsInstallerDownload.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "本机安装与人工向导结果登记",
+  "actions": [
+   "导入本机 journal JSON",
+   "登记人工交接",
+   "登记版本复核或取消",
+   "登记重启后复核",
+   "刷新和查看安装登记"
+  ],
+  "detail": "适用于 Windows 桌面或文件计划。展示目标、软件、动作、期望与检测版本、重启请求。证据来自操作员导入；人工交接及后续复核按顺序登记。",
+  "source": "src/pages/project-release/InstallerObservationsPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "下载本地任务定义",
+  "actions": [
+   "下载本地任务定义"
+  ],
+  "detail": "面向 Linux 或 Windows 的一次性或系统调度任务。导出需完整固定配置、测试或预发布环境、无变量、无需审批、满足当前权限。",
+  "source": "src/pages/project-release/LocalTaskDefinitionDownload.tsx",
+  "demo": []
+ },
+ {
+  "route": "plans",
+  "title": "任务结果归档与两路输出",
+  "actions": [
+   "上传任务结果 ZIP",
+   "展开归档详情和文件摘要",
+   "查看标准输出与标准错误",
+   "下载结果包",
+   "删除结果归档"
+  ],
+  "detail": "归档关联运行、来源、提交账号、目标和文件摘要；可在读取权限范围内查看输出或取得结果包。",
+  "source": "src/pages/project-release/TaskArchivesPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "发布审批",
+  "actions": [
+   "申请审批",
+   "查看审批状态",
+   "批准申请",
+   "拒绝申请",
+   "撤销申请"
+  ],
+  "detail": "申请人填写原因，审批人按权限和快照决定，申请人可撤销自己的待审申请；显示到期和上下文变化。原型可提交示例并接收模拟通过结果。",
+  "source": "src/pages/project-release/PlanReviewPanel.tsx",
+  "demo": [
+   "申请审批",
+   "查看审批状态"
+  ]
+ },
+ {
+  "route": "checks",
+  "title": "控制面预检报告",
+  "actions": [
+   "运行控制面预检",
+   "刷新报告",
+   "选择历史报告",
+   "展开检查明细",
+   "查看各目标检查与制品平台报告"
+  ],
+  "detail": "报告关联快照、检查人和有效期，显示通过、阻塞及未知项。资产无权时隐藏目标信息。原型仅模拟最近报告的部分检查。",
+  "source": "src/pages/project-release/PlanPreflightPanel.tsx",
+  "demo": [
+   "运行控制面预检"
+  ]
+ },
+ {
+  "route": "checks",
+  "title": "Linux SSH 只读预检",
+  "actions": [
+   "选择 SSH 目标",
+   "检查 SSH 目标",
+   "查看只读预检结果"
+  ],
+  "detail": "只对适用 Linux 计划中获授权的 SSH 资产显示，在已信任主机密钥的连接上调用预检助手；配置有变时重新准备计划。",
+  "source": "src/pages/project-release/PlanSSHPreflight.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "Agent 主机只读探测",
+  "actions": [
+   "选择目标资产",
+   "创建探测记录",
+   "开始探测",
+   "取消未发送探测",
+   "停止等待已发送探测",
+   "刷新探测",
+   "查看探测详情与平台证据"
+  ],
+  "detail": "记录区分排队、已发送与结果未知。已发送后停止等待仍保留占用。详情展示系统、架构、服务管理器、IIS 模块信息以及核对状态。",
+  "source": "src/pages/project-release/PlanProbePanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "探测事件历史",
+  "actions": [
+   "查看探测事件时间线",
+   "查看各次状态变化和原因"
+  ],
+  "detail": "按发生顺序查看派发、取消、超时、恢复和核对事件；时间线与探测详情关联。",
+  "source": "src/pages/project-release/ProbeEventTimeline.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "只读探测结果未知时解除占用",
+  "actions": [
+   "填写现场核对说明",
+   "确认影响并重新验证身份",
+   "核对并解除占用"
+  ],
+  "detail": "项目维护者在权限和执行期限满足时，确认说明并提交当前账号密码和已绑定的 MFA。解除后原始结果仍为未知。",
+  "source": "src/pages/project-release/ProbeReconciliation.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "主机共享环境准备",
+  "actions": [
+   "选择目标及本机授权来源",
+   "创建准备计划",
+   "批准准备计划",
+   "拒绝准备计划",
+   "取消准备计划",
+   "执行准备",
+   "只读重检"
+  ],
+  "detail": "按目标 Agent 公告的 Windows 组件存储、本机签名 MSI 或固定 DEB 选择组件和版本。准备计划独立审批；重启后可重检，列表保留来源摘要和状态。",
+  "source": "src/pages/project-release/HostPreparationsPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "checks",
+  "title": "Windows 服务计划兼容性",
+  "actions": [
+   "选择 Windows 计划目标",
+   "检查计划兼容性",
+   "查看通过项与不匹配项"
+  ],
+  "detail": "对照固定服务包装器、账号、目录和 Agent 公告能力。匹配后才能在相应目标的 Windows 服务运行面板发布。",
+  "source": "src/pages/project-release/PlanWindowsCompatibilityPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "recovery",
+  "title": "Windows 服务制品回退",
+  "actions": [
+   "预览历史制品与修订",
+   "生成服务回退计划"
+  ],
+  "detail": "核对历史制品版本、SHA-256 及服务修订；新计划绑定历史制品、当前服务配置及环境变量，经审批后再发布。",
+  "source": "src/pages/project-release/WindowsRollbackButton.tsx",
+  "demo": []
+ },
+ {
+  "route": "recovery",
+  "title": "期望制品与目标实际版本",
+  "actions": [
+   "核对最新回执",
+   "查看目标制品摘要与修订",
+   "核验现场状态"
+  ],
+  "detail": "区分未核实、未部署、与计划一致、偏离以及被后续发布替代。支持现场检查的模式包括 systemd、Windows 服务、Compose 和 IIS；文件模式按回执核对。",
+  "source": "src/pages/project-release/PlanDriftPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "recovery",
+  "title": "中断自动续查与健康回退策略",
+  "actions": [
+   "开启自动续查",
+   "关闭自动续查",
+   "查看续查次数及结果",
+   "查看当前回退策略"
+  ],
+  "detail": "配置变化时阻止新开启续查；连续六次仍无法核实或遇到配置变化时交给人员复核。显示各运行的最近核验时间及健康失败回退策略。",
+  "source": "src/pages/project-release/PlanRecoveryPanel.tsx",
+  "demo": []
+ },
+ {
+  "route": "rollouts",
+  "title": "分批编排与先行依赖",
+  "actions": [
+   "刷新与选择编排",
+   "新建分批编排",
+   "选择固定计划及先行依赖",
+   "调整批次大小",
+   "设置失败阈值与健康容量",
+   "选择摘流策略",
+   "保存编排"
+  ],
+  "demo": [
+   "调整批次大小"
+  ],
+  "detail": "组合相同环境和版本的固定计划。每个计划可指定先行计划，选择分批停机或逐批确认外部摘流。",
+  "source": "src/pages/project-release/ProjectRolloutsPanel.tsx"
+ },
+ {
+  "route": "rollouts",
+  "title": "逐批执行与验收",
+  "actions": [
+   "查看目标回执与事件",
+   "从批次进入对应固定计划",
+   "确认健康容量及摘流",
+   "开放本批",
+   "执行待运行目标",
+   "确认接流并验收本批",
+   "暂停编排",
+   "恢复编排或失败目标",
+   "终止编排"
+  ],
+  "demo": [],
+  "detail": "按当前批次和状态提供动作，检查有效审批和容量门槛；未知结果去目标记录核实。恢复、终止保留操作依据，终止须填写说明。",
+  "source": "src/pages/project-release/ProjectRolloutsPanel.tsx"
+ },
+ {
+  "route": "schedules",
+  "title": "定时晋级预约",
+  "actions": [
+   "新建预约",
+   "查看预约状态",
+   "刷新预约",
+   "取消预约",
+   "查看生成的草案"
+  ],
+  "demo": [
+   "新建预约",
+   "查看预约状态",
+   "取消预约"
+  ],
+  "detail": "选择生产单元和匹配的来源计划，以本地时区输入未来时间；列表给出窗口截止、触发结果或原因。触发成功链接生成的计划。",
+  "source": "src/pages/project-release/ProjectPlanSchedulesPanel.tsx"
+ },
+ {
+  "route": "schedules",
+  "title": "晋级来源和目标配对",
+  "actions": [
+   "选择生产单元",
+   "筛选匹配的测试或预发布计划",
+   "更换目标时重选来源"
+  ],
+  "demo": [],
+  "detail": "定时晋级、Webhook 和服务客户端授权共用配对逻辑。来源须与目标组件、运行方式、操作系统和架构相同。提交或触发时再按服务端规则复核。",
+  "source": "src/pages/project-release/PromotionSourceFields.tsx"
+ },
+ {
+  "route": "webhooks",
+  "title": "Webhook 规则与发送端",
+  "actions": [
+   "新建规则",
+   "选择签名密钥固定版本",
+   "查看签名与投递要求",
+   "复制投递地址及请求体",
+   "刷新规则",
+   "禁用规则"
+  ],
+  "demo": [
+   "新建规则",
+   "选择签名密钥固定版本",
+   "查看签名与投递要求"
+  ],
+  "detail": "每条规则绑定来源计划、生产单元及至少 32 字节的签名密钥。给发送端提供地址、正文、投递 ID、时间戳和签名格式。轮换后建新规则、切换发送端并禁用旧规则。",
+  "source": "src/pages/project-release/ProjectPlanWebhooksPanel.tsx"
+ },
+ {
+  "route": "members",
+  "title": "项目成员与角色",
+  "actions": [
+   "查看成员及状态",
+   "刷新成员",
+   "添加成员",
+   "修改角色",
+   "移除成员"
+  ],
+  "demo": [
+   "查看成员及状态",
+   "添加成员"
+  ],
+  "detail": "所有者填写现有账号完整用户名，可授予维护者或查看者。归档后仍可移除成员；项目成员资格不附带资产权限。",
+  "source": "src/pages/project-release/ProjectMembersPanel.tsx"
+ },
+ {
+  "route": "settings",
+  "title": "项目密钥与固定版本",
+  "actions": [
+   "查看密钥版本",
+   "刷新密钥",
+   "创建密钥",
+   "轮换密钥",
+   "删除密钥"
+  ],
+  "demo": [
+   "查看密钥版本",
+   "创建密钥",
+   "轮换密钥"
+  ],
+  "detail": "按用户新要求，由服务端生成创建及轮换的值。共享签名密钥在生成当次提供复制；项目内引用仅显示名称及版本。删除作用于全部版本，仍有引用时阻止删除。",
+  "source": "src/pages/project-release/ProjectSecretsPanel.tsx"
+ },
+ {
+  "route": "grants",
+  "title": "服务客户端授权",
+  "actions": [
+   "新建客户端授权",
+   "刷新授权",
+   "查看授权详情",
+   "复制调用地址和固定标识",
+   "撤销授权"
+  ],
+  "demo": [
+   "撤销授权"
+  ],
+  "detail": "按 OAuth 客户端 UUID、来源计划和生产单元授权，客户端需支持 client_credentials 与 service 作用域。详情给出创建草案的接口、鉴权和幂等键。原型对示例授权可撤销、重新授权。",
+  "source": "src/pages/project-release/ProjectPlanServiceGrantsPanel.tsx"
+ },
+ {
+  "route": "external",
+  "title": "外部凭据接入",
+  "actions": [
+   "选择来源凭据及固定版本",
+   "查看外部连接"
+  ],
+  "demo": [
+   "查看外部连接"
+  ],
+  "detail": "原来源表单选择项目密钥中的上游令牌及固定版本。新版将外部凭据单列；新增上游连接须走提供方授权或独立导入。既有来源沿用原引用。",
+  "source": "src/pages/project-release/ProjectSourcesPanel.tsx"
+ }
+];
+render();
+</script></body></html>

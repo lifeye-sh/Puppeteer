@@ -1,6 +1,8 @@
 const BackendTasks = lazy(() => import('@/pages/backend/BackendTasks'));
 const BackendRotation = lazy(() => import('@/pages/backend/BackendRotation'));
 const BackendSnippets = lazy(() => import('@/pages/backend/BackendSnippets'));
+const ProjectsPage = lazy(() => import('@/pages/project-release/ProjectsPage'));
+const ProjectConfigurationPage = lazy(() => import('@/pages/project-release/ProjectConfigurationPage'));
 const BackendPolicies = lazy(() => import('@/pages/backend/BackendPolicies'));
 const BackendApprovals = lazy(() => import('@/pages/backend/BackendApprovals'));
 
@@ -258,6 +260,8 @@ const backendRoutes = [
  {path:'/system-updates',element:<PermissionGate action="identity.manage"><BackendSystemUpdates/></PermissionGate>},
  {path:'/website',element:<PermissionGate action="website.read"><BackendWebsites/></PermissionGate>},
  {path:'/x-website',element:<BackendWebsites portal/>},
+ {path:'/projects',element:<PermissionGate action="project.manage"><CapabilityGate feature="projects.manage"><ProjectsPage/></CapabilityGate></PermissionGate>},
+ {path:'/projects/:id',element:<PermissionGate action="project.manage"><CapabilityGate feature="projects.configure"><ProjectConfigurationPage/></CapabilityGate></PermissionGate>},
  {path:'/certificate',element:<PermissionGate action="certificate.read"><BackendCertificates/></PermissionGate>},
  {path:'/website-setting',element:<PermissionGate action="identity.manage"><BackendWebsiteSettings/></PermissionGate>},
  {path:'/website-login',element:<BackendWebsiteLogin/>},

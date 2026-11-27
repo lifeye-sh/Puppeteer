@@ -23,6 +23,7 @@
 | [M16 备份与恢复](modules/M16-backup.md) | W3 | 可验证的手动备份与隔离恢复 | W3 定时、异地复制；生产部署前完成恢复演练 |
 | [M17 AI 运维助手](modules/M17-ai.md) | W4 | 模型/对话、只读工具、去重和用量控制 | W4 经审批的写工具、取消、故障恢复和预算控制 |
 | [M18 系统设置与产品能力](modules/M18-system.md) | W0 | 初始化状态、设置注册、品牌、能力门控与 CLI 骨架 | 随业务增加配置 schema、节点 ACK 和领域 CLI；103 个文档键逐项接入 |
+| [M19 项目与发布](modules/M19-projectrelease.md) | PDR | 项目、成员、组件、环境、部署单元、目标资产、变量/密钥、启动参数与健康检查定义、ZIP 制品管理、单元固定引用、PE/ELF 头检查、不可变版本组合、单元计划快照、控制面预检报告与内部探测运行持久化，版本检查和事务审计 | 按 PDR 计划接入服务/IIS 专用配置、环境级授权、完整预检、完整 ABI/运行时校验、审批、执行编排与跨平台执行 |
 
 ## 数据归属索引
 
@@ -113,6 +114,44 @@
 | `policy_rules` | [M02 权限与访问策略](modules/M02-authorization.md) |
 | `recording_segments` | [M08 审计与录像](modules/M08-audit.md) |
 | `recordings` | [M08 审计与录像](modules/M08-audit.md) |
+| `release_artifact_chunks` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_artifacts` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_asset_reservations` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_build_runs` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_components` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_environment_variables` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_environments` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_file_events` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_file_instances` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_file_operations` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_file_runs` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_host_preparations` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_plan_reviews` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_plan_secret_refs` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_plan_targets` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_plans` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_preflight_reports` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_probe_events` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_probe_runs` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_probe_steps` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_project_members` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_project_secret_versions` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_project_secrets` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_projects` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_service_events` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_service_instances` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_service_operation_events` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_service_operations` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_service_runs` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_source_imports` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_sources` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_template_versions` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_unit_targets` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_units` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_version_items` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_versions` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_windows_operations` | [M19 项目与发布](modules/M19-projectrelease.md) |
+| `release_windows_runs` | [M19 项目与发布](modules/M19-projectrelease.md) |
 | `resource_group_closure` | [M03 资源目录与主机资产](modules/M03-resource.md) |
 | `resource_groups` | [M03 资源目录与主机资产](modules/M03-resource.md) |
 | `resource_registry` | [M03 资源目录与主机资产](modules/M03-resource.md) |

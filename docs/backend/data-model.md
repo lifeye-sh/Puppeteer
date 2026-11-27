@@ -111,7 +111,7 @@ auth_sessions 索引 `(user_id,revoked_at)`、`(absolute_expires_at)`；挑战�
 | dial_plan_hops | plan_id、position、gateway_id；PK(plan_id,position)，完整编译后发布 |
 | gateways | id、kind CHECK(ssh/agent/group)、name、enabled、revision |
 | ssh_gateway_configs | gateway_id FK、host、port、username、credential_id、source_asset_id、host_key_fingerprint |
-| agent_gateway_configs | gateway_id FK、device_id UNIQUE、cert_serial 可空、credential_hash、credential_version、previous_credential_hash、previous_expires_at、connection_epoch、protocol_version、version、os、arch、last_heartbeat_at、revoked_at、network_scope；设备API Key摘要与会话epoch见D02 |
+| agent_gateway_configs | gateway_id FK、device_id UNIQUE、cert_serial 可空、credential_hash、credential_version、previous_credential_hash、previous_expires_at、connection_epoch、protocol_version、version、os、arch、last_heartbeat_at、revoked_at、network_scope；设备API Key摘要与会话epoch见D02；schema 124 新增 probe_asset_id FK、probe_asset_version、probe_binding_version，M05 所有；显式本机探测绑定不复用 assets.agent_id 转发路径，资产版本变化失效，恢复隔离清空绑定并递增代次 |
 | agent_registration_tokens | token_hash UNIQUE、expires_at、max_uses、used_count、allowed_network_scope、revoked_at |
 | gateway_group_members | group_gateway_id、member_gateway_id、priority、enabled；PK 两端，禁止 group 环 |
 | gateway_group_configs | gateway_id PK、selection_mode CHECK(priority/latency/random) |
@@ -284,6 +284,36 @@ HTTP 幂等记录采用 `(actor_id, route_id, idempotency_key)` 唯一，保存�
 
 备份恢复需包含 schema migration 版本和密钥引用。上线前验证空库迁移、上一版本升级、迁移锁、失败恢复和真实备份恢复。数据库 schema 回退不能靠盲目执行 down migration 删除生产数据，优先兼容前滚修复。
 
+## 项目发布增量模型
+
+| 表 | 所有者 | 约束与用途 |
+|---|---|---|
+| release_projects | M19 projectrelease | schema 111；owner_id + slug 唯一；版本检查；归档不删除数据；用户和管理员均按所有者隔离 |
+| release_components | M19 projectrelease | schema 112；项目内标识唯一；应用类型与运行时；被部署单元引用时限制删除和不兼容修改 |
+| release_environments | M19 projectrelease | schema 112；项目内标识唯一；开发/测试/预发布/生产分类；引用删除保护 |
+| release_units | M19 projectrelease | schema 112；组件与环境的复合外键强制同项目；目标 OS/架构/运行方式；仅部署定义 |
+| release_units.runtime_config | M19 projectrelease | schema 116；可空 JSONB 运行配置，复用部署单元版本；启动程序/参数/工作目录/超时及目标机本地健康检查定义 |
+| release_units.artifact_id | M19 projectrelease | schema 118；可空固定制品引用；复合外键要求同项目/组件/声明平台；引用中制品不能删除；与单元版本、项目版本和审计原子更新 |
+| release_unit_targets | M19 projectrelease | schema 113；部署单元与资产的唯一关联；复合外键限定同项目；资产本体仍由 M03 管理；部署单元删除时清理关联 |
+| release_project_members | M19 projectrelease | schema 114；项目与用户唯一关联；maintainer/viewer；所有者保留在项目表；变更递增项目版本并使用父项目锁 |
+| release_project_secrets | M19 projectrelease | schema 115；项目内名称唯一；最新版本元数据；仅所有者可创建、轮换和删除 |
+| release_project_secret_versions | M19 projectrelease | schema 115；追加加密版本；AES-GCM + VaultKey，AAD 绑定项目、密钥和版本；不存在明文读取 API |
+| release_environment_variables | M19 projectrelease | schema 115；环境内大写变量名唯一；普通值与固定版本密钥引用互斥；复合外键阻断跨项目引用；环境删除时清理变量；被引用密钥禁止删除 |
+| release_artifacts | M19 projectrelease | schema 117；同组件/版本/声明平台唯一；组件复合外键限定同项目；SHA-256、大小和条目数；不提供内容覆盖接口 |
+| release_artifacts.platform_report | M19 projectrelease | schema 119；可空 JSONB 检查报告，旧数据为未检查；有限 PE/ELF 头证据，报告不代表原始内容仍完整或资产就绪 |
+| release_artifact_chunks | M19 projectrelease | schema 117；制品 ID 与分块序号为主键；每块最多 1 MiB；删除制品时级联清理；完整备份包含，控制面备份排除内容 |
+| release_versions | M19 projectrelease | schema 120；项目内组合名不区分大小写唯一；不可变定义、清单 SHA-256 和创建时间；完整及控制面备份保留 |
+| release_version_items | M19 projectrelease | schema 120；组合内组件/OS/架构唯一；复合外键固定同项目制品 ID、组件、平台和 SHA-256；阻止删除或改写被引用制品；删除组合时级联清理条目 |
+| release_plans | M19 projectrelease | schema 121；单部署单元的不可变 draft 定义；固定版本组合与摘要、组件/环境引用、JSONB 配置快照及 SHA-256；项目内标识不区分大小写唯一；不代表准入或执行 |
+| release_plan_targets | M19 projectrelease | schema 121；固定资产 ID 引用，保护资产不被删除；按当前资产授权展示信息，计划删除时清理自身引用 |
+| release_plan_secret_refs | M19 projectrelease | schema 121；保护快照使用的固定密钥版本，阻止删除；无密钥明文，计划删除时清理引用 |
+| release_preflight_reports | M19 projectrelease | schema 122；绑定计划/项目/快照摘要；记录检查人、项目版本、时间和限量 JSONB 证据；每计划最近 10 份、参考时效 5 分钟；删除计划时级联清理；不授予部署权 |
+| release_probe_runs | M19 projectrelease | schema 123；内部单资产探测运行；绑定计划/项目/快照摘要及发起人；项目+发起人+幂等 UUID 唯一；保留历史并阻止删除所用计划；每项目上限 1000 条 |
+| release_probe_steps | M19 projectrelease | schema 123；每运行一个步骤；固定计划资产；部分唯一索引令 queued/running/unknown 跨项目独占资产；持久化请求、摘要、领取令牌、时限、回执和结果；schema 125 新增 queued/running 上的 (project_id,run_id) 部分索引用于键集过期扫描；unknown 不参与扫描；schema 126 新增 reconciled_at、reconciled_by 和 reconciliation_note，未核对的 unknown 继续独占资产，人工核对后解除其占用但保留原始结果。约束要求未知状态、只读操作、截止时间已过及完整核对信息；不是远端执行锁 |
+| release_probe_events | M19 projectrelease | schema 123；追加状态事件，与步骤变化及操作审计原子提交；schema 126 包含未知状态人工解除事件；详情按数据库事件序号读取，向客户端仅提供运行内顺序，校验有界事件链和当前状态；无命令、变量、密钥和资产地址；不自动清理运行历史 |
+
+项目配置、制品、版本组合、单元计划快照及内部只读探测运行已迁移；远端通道、完整预检、审批和部署执行模型尚未完成。详见 [PDR 开发计划](../CROSS-PLATFORM-PROJECT-RELEASE-CENTER-IMPLEMENTATION-PLAN.md)。
+
 ## 使用文档补充约束
 
 - 主机别名使用 `^[A-Za-z][A-Za-z0-9_-]*$`；非空别名在实例内唯一。名称回退只允许唯一已授权匹配；重名不靠数据库排序取第一条。
@@ -294,3 +324,44 @@ HTTP 幂等记录采用 `(actor_id, route_id, idempotency_key)` 唯一，保存�
 - `storages.limit_bytes` 为权威配额，UI 的 GB 与系统属性的 Byte 在适配层转换；预留/已用计数覆盖浏览器上传和驱动器写入。
 - `backup_files` 清单记录 format_version、server_major、client_major、schema_version、CA/KEK 依赖、included/excluded 对象和校验值；`backup_tasks` 区分备份、复制和恢复状态。官方 .ntbak 格式互通尚未确认。
 - 设置仍由 M18 唯一写入，103 个 property 键的业务校验 owner 见 [属性目录](system-property-catalog.md)；不能按业务 owner 另建一份独立配置真相。
+
+### 发布计划审批（PDR）
+
+| 表 | 所有者 | 说明 |
+|---|---|---|
+| release_plan_reviews | projectrelease | 固定摘要审批、独立审批人、有效期与幂等键；历史记录保护关联计划 |
+
+`release_plan_reviews` 由 projectrelease 拥有，绑定固定计划摘要、项目版本、申请人、独立审批人、有效期及幂等键；决定与审计同事务。审批记录保留后禁止删除其计划。执行时必须重新核验申请人与审批人的环境权限和资产授权。
+
+| 表 | 所有者 | 说明 |
+|---|---|---|
+| release_file_instances | projectrelease | 单元与资产上的文件版本、执行租约和恢复隔离 |
+| release_file_runs | projectrelease | 固定计划与审批引用、幂等执行、资产互斥及回执 |
+| release_file_events | projectrelease | 文件运行状态历史；不记录脚本或凭据 |
+| release_service_instances | projectrelease | 托管服务实例、运行账号与目录授权摘要、当前健康制品、服务定义摘要及恢复隔离 |
+| release_service_runs | projectrelease | 固定计划的服务发布任务、租约、经过校验的步骤回执和失败回退结果 |
+| release_service_events | projectrelease | 服务发布状态历史；与实例更新、任务结果及审计在同一事务提交 |
+| release_windows_runs | projectrelease | Windows 服务发布意图、准备摘要和运行回执，按项目、计划和目标资产关联 |
+| release_file_operations | projectrelease | IIS 与 Compose 实例启停、重启和到期核实记录 |
+| release_host_preparations | projectrelease | 主机共享准备计划、审批和执行结果 |
+| release_windows_operations | projectrelease | Windows 实例启停及重启的租约、发起人、幂等键与回执 |
+| release_template_versions | projectrelease | 部署单元的受管模板版本与固定配置摘要 |
+| release_service_operations | projectrelease | 当前受管服务的启动、停止和重启操作；独立操作序号、租约、终态回执与跨模式资产互斥 |
+| release_service_operation_events | projectrelease | 服务运维操作状态历史；与操作结果、实例操作序号和审计一起提交 |
+| release_asset_reservations | projectrelease | 文件与服务发布共用的资产互斥占用；结果未知时保留 |
+
+| release_sources | projectrelease | 项目固定来源、组件、端点、任务及版本化凭据引用 |
+| release_source_imports | projectrelease | 固定构建导入、幂等键、摘要与制品来源追溯 |
+| release_build_runs | projectrelease | Jenkins 构建意图、队列/构建关联、取消请求及恢复隔离 |
+
+schema 133 的 release_plans 增加文件制品回退来源、申请人、幂等键与原部署单元版本；来源运行通过复合外键限定同项目。只记录新计划的来源，不修改历史运行或继承其审批。
+
+schema 148 在 `release_plans` 中保存晋级来源计划和该计划各目标成功运行的 ID。可延迟的同项目外键保证恢复后仍能追溯源计划，唯一索引按源计划、目标单元与目标快照摘要防止重复晋级。
+
+schema 145 的 `release_plans.windows_rollback_run_id` 通过同项目复合外键引用历史 Windows 服务运行，`windows_rollback_revision` 固定用户复核时的最新实例修订。Linux 与 Windows 服务回退共用项目、申请人、幂等键唯一约束和原单元版本，一份计划仅可引用一种服务回退来源。Windows 回退提交和发布前分别校验资产、作用域与实例修订。
+
+schema 149 新增 `release_plan_hooks` 与 `release_plan_hook_deliveries`，由 projectrelease 管理。前者绑定项目所有者、源计划、生产单元快照摘要和密钥版本。启用的规则保护上述引用，停用后可清理无其他引用的对象。后者以规则 ID 和事件 UUID 为主键，保存请求体摘要和草案 ID。草案删除后仍保留事件回执。完整及控制面备份均包含这两张表，应用恢复隔离时停用所有规则。
+
+schema 150 的 `release_plan_schedules` 由 projectrelease 管理。预约保存创建人、登记时的来源 IP、请求幂等键、来源计划、生产单元、目标快照摘要、预约及截止时刻。待触发预约保护来源与目标引用，同一项目内一个来源和目标组合同时只允许一条待触发预约。终态记录保存处理时间、结果原因及生成的草案引用。删除草案后仍保留预约历史。应用恢复隔离时统一取消待触发预约，并标记原因为 `restored`。
+
+schema 151 的 `release_plan_service_grants` 关联现有 OAuth 客户端、委托人、项目、来源与目标，固定生产快照摘要。项目模块按授权记录 `release_plan_service_deliveries`，以授权 ID 和请求 UUID 为主键。草案删除后保留已消费记录，应用恢复隔离撤销启用中的授权。OAuth 身份、密钥和令牌仍由 identity 管理。
