@@ -86,7 +86,12 @@ func (s *FileStore) load(ctx context.Context, projectID, id string) (FileRun, er
 		}
 		digest, _ := q.Digest()
 		b := q.Binding
-		if b.ProjectID != r.ProjectID || b.PlanID != r.PlanID || b.PlanSHA256 != r.SnapshotSHA256 || b.RunID != r.ID || b.ActorID != r.ActorID || b.TargetID != r.AssetID || b.RequestID != r.requestID || b.StepID != r.stepID || q.UnitID != r.UnitID || digest != r.requestSHA || r.StartedAt == nil || r.Deadline == nil || !q.IssuedAt.Equal(*r.StartedAt) || !q.Deadline.Equal(*r.Deadline) {
+		if b.ProjectID != r.ProjectID || b.PlanID != r.PlanID || b.PlanSHA256 != r.SnapshotSHA256 || b.RunID != r.ID || b.ActorID != r.ActorID || b.TargetID != r.AssetID || b.RequestID != r.requestID || b.StepID != r.stepID || q.UnitID != r.UnitID || digest != r.requestSHA {
+			return r, fault.Conflict
+		}
+		// pgx stores timestamptz in whole microseconds. Keep the original
+		// request (and its full precision) for digest and receipt verification.
+		if r.StartedAt == nil || r.Deadline == nil || !q.IssuedAt.Truncate(time.Microsecond).Equal(*r.StartedAt) || !q.Deadline.Truncate(time.Microsecond).Equal(*r.Deadline) {
 			return r, fault.Conflict
 		}
 		r.Request = &q
