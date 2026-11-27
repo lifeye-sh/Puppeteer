@@ -1,4 +1,4 @@
 package buildmeta
 
 const Release = "beta0.12"
-const CapabilitiesRevision = 133
+const CapabilitiesRevision = 134

@@ -29,7 +29,7 @@ func TestProjectReleaseOperatorSuspension(t *testing.T) {
 		t.Fatal("background build guard", err)
 	}
 	caps := object(t, call(t, srv.URL, "GET", "/api/system/capabilities", nil, owner, origin))["features"].(map[string]any)
-	for _, name := range []string{"projects.manage", "projects.sources", "projects.host-preparations", "projects.files-deploy", "projects.github-builds", "projects.plan-promotion", "projects.plan-webhooks", "projects.plan-schedules", "projects.plan-service-grants", "projects.task-results", "projects.task-schedules", "projects.local-task-export", "projects.rollouts", "projects.windows-installers", "projects.task-archives", "projects.iis-proxy", "projects.recovery"} {
+	for _, name := range []string{"projects.manage", "projects.sources", "projects.host-preparations", "projects.files-deploy", "projects.github-builds", "projects.plan-promotion", "projects.plan-webhooks", "projects.plan-schedules", "projects.plan-service-grants", "projects.task-results", "projects.task-schedules", "projects.local-task-export", "projects.rollouts", "projects.windows-installers", "projects.desktop-session", "projects.task-archives", "projects.iis-proxy", "projects.recovery"} {
 		feature, ok := caps[name].(map[string]any)
 		if !ok || feature["state"] != "unavailable" {
 			t.Errorf("feature %s: %v", name, feature)

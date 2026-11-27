@@ -83,6 +83,9 @@ func (a *App) QuarantineRestoredState(ctx context.Context, restoreID string, sco
 		if e := projectrelease.New(a.db).QuarantineReviews(c); e != nil {
 			return e
 		}
+		if _, e := a.db.Exec(c, `DELETE FROM release_desktop_challenges WHERE observed_at IS NULL`); e != nil {
+			return e
+		}
 		if e := a.projectFileStore("", "internal").QuarantineRestore(c); e != nil {
 			return e
 		}

@@ -1,5 +1,9 @@
 # beta0.12 源码候选
 
+## Windows 桌面会话采样（开发分支，2026-11-27）
+
+支持按固定计划和目标资产登记一次桌面采样。操作员核对目标用户的公钥指纹，目标用户在自己的 Windows 桌面确认指定程序的运行状态。升级此候选版本需要数据库迁移 159，功能清单修订号为 134。[桌面会话采样指南](../../docs/backend/implementation/windows-desktop-session.md)
+
 ## 日常后端回执兼容更新（2026-11-27）
 
 后端镜像标签为 `pdr-receipt-time-20261127`，Web 继续使用 11 月 26 日的构建。文件发布历史按 PostgreSQL 的微秒精度比对时间列，并以原始精度校验请求摘要和执行回执。门户教学项目的测试计划现可查看原始执行时间线。数据库版本为 158。[日常界面验收](../../docs/backend/acceptance/PDR-workspace-ux-daily.md)

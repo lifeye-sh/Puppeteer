@@ -10,6 +10,7 @@ import PlanDriftPanel from './PlanDriftPanel';
 import PlanRecoveryPanel from './PlanRecoveryPanel';
 import TaskArchivesPanel from './TaskArchivesPanel';
 import InstallerObservationsPanel from './InstallerObservationsPanel';
+import DesktopSessionPanel from './DesktopSessionPanel';
 import WindowsInstallerDownload from './WindowsInstallerDownload';
 import LocalTaskDefinitionDownload from './LocalTaskDefinitionDownload';
 import PlanSSHPreflight from './PlanSSHPreflight';
@@ -187,6 +188,9 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
                 </PlanSection>
                 <PlanSection title="安装与任务">
                     {capabilities.features['projects.windows-installers']?.state === 'available' && snapshot.unit.targetOS === 'windows' && ['files','desktop'].includes(snapshot.unit.mode) && <><WindowsInstallerDownload projectId={projectId} plan={data}/><InstallerObservationsPanel projectId={projectId} plan={data}/></>}
+                    {capabilities.features['projects.desktop-session']?.state === 'available' && snapshot.unit.targetOS === 'windows' &&
+                        ['desktop','files'].includes(snapshot.unit.mode) && !snapshot.variables?.length && !data.snapshotRedacted &&
+                        <DesktopSessionPanel key={account.id+data.id} projectId={projectId} plan={data}/>}
                     {capabilities.features['projects.task-archives']?.state === 'available' && snapshot.unit.mode === 'task' && <TaskArchivesPanel projectId={projectId} plan={data}/>}
                     {snapshot.runtime?.taskResult && <TaskResultSummary contract={snapshot.runtime.taskResult}/>}
                     {capabilities.features['projects.local-task-export']?.state === 'available' && snapshot.unit.mode === 'task' &&

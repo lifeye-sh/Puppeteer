@@ -72,7 +72,6 @@ export default function InstallerObservationsPanel({projectId,plan}:{projectId:s
             {title:'本机报告',render:(_,r)=><Space orientation="vertical" size={0}>
                 <span>{statuses[r.journal.state]??r.journal.state}</span>
                 {r.journal.state.startsWith('manual_') && <Typography.Text type="secondary">交接前版本：{r.journal.previousVersion ?? '未安装'}</Typography.Text>}
-                {r.journal.state === 'manual_verified' && <Typography.Text type="secondary">桌面应用运行状态未知</Typography.Text>}
                 {r.journal.rebootRequestedAt&&<span>已登记重启请求</span>}
             </Space>},
             {title:'期望 / 检测版本',render:(_,r)=>r.journal.expectedVersion+' / '+(r.journal.detectedVersion??'—')},

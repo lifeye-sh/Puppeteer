@@ -857,6 +857,7 @@ func Capabilities() map[string]any {
 	features["projects.plan-service-grants"] = map[string]any{"state": "available", "scope": "oauth-client-promotion-draft-v1", "reason": nil}
 	features["projects.rollouts"] = map[string]any{"state": "available", "scope": "reviewed-plan-batches-v1", "reason": nil}
 	features["projects.windows-installers"] = map[string]any{"state": "available", "scope": "local-reviewed-installer-v1", "reason": nil}
+	features["projects.desktop-session"] = map[string]any{"state": "available", "scope": "user-signed-process-observation-v1", "reason": nil}
 	features["projects.task-archives"] = map[string]any{"state": "available", "scope": "pinned-task-results-v1", "reason": nil}
 	features["projects.iis-proxy"] = map[string]any{"state": "available", "scope": "registered-loopback-arr-v1", "reason": nil}
 	features["projects.recovery"] = map[string]any{"state": "available", "scope": "bounded-agent-readback-v1", "reason": nil}

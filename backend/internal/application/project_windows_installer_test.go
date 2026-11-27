@@ -25,21 +25,9 @@ func TestProjectWindowsInstallerDefinition(t *testing.T) {
 		return base + "/plans/" + planID + "/windows-installer-definition?assetId=" + assetID
 	}
 	expect(t, call(t, server.URL, "GET", endpoint(originalID, asset), nil, owner, origin), 409)
-	snapshot := original["snapshot"].(map[string]any)
-	component := snapshot["artifact"].(map[string]any)["componentId"].(string)
-	artifact := snapshot["artifact"].(map[string]any)
-	input := unitInput(component, environment)
-	input["slug"], input["mode"], input["targetOS"] = "installer", "files", "windows"
-	unit := postID(t, server, base+"/units", input, owner)
+	artifact := original["snapshot"].(map[string]any)["artifact"].(map[string]any)
+	unit, runtime, plan := createWindowsFilesPlan(t, server, owner, project, asset, environment, original)
 	path := base + "/units/" + unit
-	runtime := &projectrelease.RuntimeConfig{Health: projectrelease.HealthConfig{Kind: "none"}, Deployment: &projectrelease.DeploymentConfig{Directory: `C:\packages\fixture`, RetainVersions: 2}}
-	expect(t, call(t, server.URL, "PUT", path+"/runtime", projectrelease.RuntimeInput{Version: 1, Config: runtime}, owner, origin), 204)
-	expect(t, call(t, server.URL, "PUT", path+"/artifact", projectrelease.UnitArtifactInput{ArtifactID: artifact["artifactId"].(string), SHA256: artifact["sha256"].(string), Version: 2}, owner, origin), 204)
-	postID(t, server, path+"/targets", map[string]any{"assetId": asset, "version": 3}, owner)
-	created := call(t, server.URL, "POST", base+"/plans", projectrelease.ReleasePlanInput{Name: "installer-plan", UnitID: unit,
-		ReleaseVersionID: snapshot["releaseVersionId"].(string), ManifestSHA256: snapshot["manifestSha256"].(string), UnitVersion: 4, ComponentVersion: 1, EnvironmentVersion: 1}, owner, origin)
-	expect(t, created, 200)
-	plan := object(t, created)
 	id := plan["id"].(string)
 	assertRolloutListEligibility(t, server, owner, project, id, false)
 	expect(t, call(t, server.URL, "POST", base+"/rollouts", projectrelease.RolloutInput{Name: "local installer", IdempotencyKey: uuid.NewString(), Steps: []projectrelease.RolloutStep{{PlanID: id}}, BatchSize: 1, TrafficMode: "downtime"}, owner, origin), 422)

@@ -8,6 +8,7 @@ import (
 )
 
 func (a *App) routesProjectRelease(h func(string, func(http.ResponseWriter, *http.Request) error)) {
+	a.routesProjectDesktopSessions(h)
 	a.routesProjectConfiguration(h)
 	a.routesProjectTargets(h)
 	a.routesProjectMembers(h)
