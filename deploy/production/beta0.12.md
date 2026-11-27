@@ -1,5 +1,11 @@
 # beta0.12 源码候选
 
+## 日常远程桌面稳定性修复（2026-11-27）
+
+日常 Web 与后端的镜像标签为 `pdr-rdp-stable-20261127`，维护分支 `codex/rdp-session-stability` 的源码提交为 `69dd0d6c`，数据库版本为 158。
+
+Windows 远程桌面在登录时按窗口大小和画质协商分辨率。拖动浏览器窗口时，页面按比例缩放桌面，并将鼠标位置换算到远端像素。需要更大的远端工作区时，可调整窗口后点「重连」。修复前图形网关会在登录后调整显示尺寸时退出。此次修复采用 Guacamole 的固定会话分辨率模式。[Guacamole 显示设置](https://guacamole.apache.org/doc/1.6.0/gug/configuring-guacamole.html#display-settings)
+
 ## Windows 桌面会话采样（开发分支，2026-11-27）
 
 支持按固定计划和目标资产登记一次桌面采样。操作员核对目标用户的公钥指纹，目标用户在自己的 Windows 桌面确认指定程序的运行状态。升级此候选版本需要数据库迁移 159，功能清单修订号为 134。[桌面会话采样指南](../../docs/backend/implementation/windows-desktop-session.md)
