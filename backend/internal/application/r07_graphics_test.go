@@ -81,6 +81,7 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 	}
 	defer daemon.Close()
 	var forwardedSizes atomic.Int32
+	var replacementSize atomic.Bool
 	syncedAfterResize := make(chan struct{}, 1)
 	var inputs atomic.Int32
 	var keepalives atomic.Int32
@@ -100,7 +101,11 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 				}
 				io.WriteString(c, guac.Encode("args", "VERSION_1_1_0", "hostname", "port", "password", "read-only", "security", "ignore-cert", "color-depth", "enable-font-smoothing", "resize-method", "width", "height"))
 				size, e := reader.Read()
-				if e != nil || len(size) != 4 || size[0] != "size" || size[1] != expectedWidth || size[2] != expectedHeight || size[3] != "96" {
+				wantWidth, wantHeight := expectedWidth, expectedHeight
+				if replacementSize.Load() {
+					wantWidth, wantHeight = "1120", "760"
+				}
+				if e != nil || len(size) != 4 || size[0] != "size" || size[1] != wantWidth || size[2] != wantHeight || size[3] != "96" {
 					t.Error("incorrect initial display size", size)
 					return
 				}
@@ -116,7 +121,7 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 				if legacyRDP && (p[6] != "rdp" || p[7] != "false" || p[8] != strconv.Itoa(quality.Depth) || p[9] != strconv.FormatBool(quality.Smooth)) {
 					return
 				}
-				if legacyRDP && (p[10] != "" || p[11] != expectedWidth || p[12] != expectedHeight) {
+				if legacyRDP && (p[10] != "" || p[11] != wantWidth || p[12] != wantHeight) {
 					t.Error("incorrect RDP display parameters", p[10:])
 					return
 				}
@@ -141,6 +146,21 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 					}
 					if len(p) == 2 && p[0] == "sync" && p[1] == "47" {
 						syncedAfterResize <- struct{}{}
+					}
+					if len(p) == 2 && p[0] == "sync" {
+						switch p[1] {
+						case "51": // Gateway transport interrupted without an end instruction.
+							return
+						case "52":
+							io.WriteString(c, guac.Encode("disconnect"))
+							return
+						case "53":
+							io.WriteString(c, guac.Encode("error", "Session expired", "522"))
+							return
+						case "54":
+							io.WriteString(c, guac.Encode("error", "Upstream timeout", "514"))
+							return
+						}
 					}
 					if p[0] == "key" {
 						inputs.Add(1)
@@ -202,6 +222,26 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 		}
 		if e := ws.WriteMessage(websocket.TextMessage, []byte(data)); e != nil {
 			t.Fatal(e)
+		}
+	}
+	checkReconnect := func(id, want string) {
+		t.Helper()
+		detail := object(t, call(t, srv.URL, "GET", "/api/sessions/"+id, nil, admin, origin))
+		if got := detail["rdpReconnect"]; got != want {
+			t.Fatalf("session %s reconnect = %v, want %s", id, got, want)
+		}
+	}
+	checkCloseCode := func(ws *websocket.Conn, want int) {
+		t.Helper()
+		ws.SetReadDeadline(time.Now().Add(3 * time.Second))
+		for {
+			_, _, err := ws.ReadMessage()
+			if err != nil {
+				if !websocket.IsCloseError(err, want) {
+					t.Fatalf("close = %v, want %d", err, want)
+				}
+				return
+			}
 		}
 	}
 	id, ticket := reserve(t, srv, admin, asset, false)
@@ -267,6 +307,9 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 	}
 	ws.Close()
 	waitClosed(t, a, id)
+	if legacyRDP {
+		checkReconnect(id, "retry")
+	}
 	result := call(t, srv.URL, "GET", "/api/sessions/"+id+"/recording", nil, admin, "")
 	expect(t, result, 200)
 	if !strings.Contains(string(result.body), "guacamole-events-v1") || strings.Contains(string(result.body), "password") {
@@ -287,6 +330,10 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 	ws = attach(t, srv, admin, id, ticket)
 	readFrame(ws)
 	expect(t, call(t, srv.URL, "POST", "/api/sessions/"+id+"/terminate", nil, admin, origin), 204)
+	if legacyRDP {
+		checkCloseCode(ws, websocket.CloseNormalClosure)
+		checkReconnect(id, "stop")
+	}
 	waitClosed(t, a, id)
 	ws.Close()
 	// Audit quota failure must stop the live transport before forwarding more display data.
@@ -303,6 +350,71 @@ func testGraphicsAuditReadonlyAndTermination(t *testing.T, rawTransport bool, le
 	s, e := a.sessions.Get(ctx, id)
 	if e != nil || s.State != "interrupted" {
 		t.Fatal("recording failure did not interrupt", s.State, e)
+	}
+	if legacyRDP && qualityName == "" {
+		checkReconnect(id, "stop")
+		id, ticket = reserve(t, srv, admin, asset, true)
+		ws = attach(t, srv, admin, id, ticket)
+		readFrame(ws)
+		checkReconnect(id, "wait")
+		if e := ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4001, "resize"), time.Now().Add(time.Second)); e != nil {
+			t.Fatal(e)
+		}
+		if reason := waitClosed(t, a, id); reason != "viewport_resized" {
+			t.Fatalf("resize ended as %s", reason)
+		}
+		checkReconnect(id, "retry")
+		ws.Close()
+		previous := id
+		if _, err := a.db.Exec(ctx, `UPDATE sessions SET last_activity_at=clock_timestamp()-interval '30 seconds' WHERE id=$1`, previous); err != nil {
+			t.Fatal(err)
+		}
+		replacementSize.Store(true)
+		query.Set("graphicsWidth", "1120")
+		query.Set("graphicsHeight", "760")
+		query.Set("graphicsPreviousSession", previous)
+		for _, tc := range []struct {
+			sync, verdict string
+			code          int
+		}{
+			{"51", "retry", websocket.CloseTryAgainLater},
+			{"52", "stop", websocket.CloseNormalClosure},
+			{"53", "stop", websocket.CloseNormalClosure},
+			{"54", "retry", websocket.CloseTryAgainLater},
+		} {
+			id, ticket = reserve(t, srv, admin, asset, true)
+			ws = attach(t, srv, admin, id, ticket)
+			readFrame(ws)
+			var inherited bool
+			if err := a.db.Row(ctx, `SELECT a.last_activity_at=b.last_activity_at FROM sessions a,sessions b WHERE a.id=$1 AND b.id=$2`, id, previous).Scan(&inherited); err != nil || !inherited {
+				t.Fatal("replacement reset the input deadline", err)
+			}
+			send(ws, "sync", tc.sync)
+			checkCloseCode(ws, tc.code)
+			waitClosed(t, a, id)
+			checkReconnect(id, tc.verdict)
+			ws.Close()
+		}
+		if _, err := a.db.Exec(ctx, `UPDATE sessions SET last_activity_at=clock_timestamp()-interval '24 hours' WHERE id=$1`, previous); err != nil {
+			t.Fatal(err)
+		}
+		id, ticket = reserve(t, srv, admin, asset, true)
+		ws = attach(t, srv, admin, id, ticket)
+		checkCloseCode(ws, websocket.CloseNormalClosure)
+		if reason := waitClosed(t, a, id); reason != "idle_timeout" {
+			t.Fatalf("idle predecessor restored: %s", reason)
+		}
+		checkReconnect(id, "stop")
+		ws.Close()
+		id, ticket = reserve(t, srv, admin, asset, false)
+		ws = attach(t, srv, admin, id, ticket)
+		checkCloseCode(ws, websocket.CloseNormalClosure)
+		if reason := waitClosed(t, a, id); reason != "invalid_predecessor" {
+			t.Fatalf("read-only predecessor restored with write access: %s", reason)
+		}
+		checkReconnect(id, "stop")
+		ws.Close()
+		query.Del("graphicsPreviousSession")
 	}
 	if os.Getenv("NT_R17_GRAPHICS_LOAD") == "1" {
 		ids := make([]string, 4)
@@ -374,6 +486,12 @@ func TestR07QualityAuditReadonlyAndTermination(t *testing.T) {
 }
 
 func TestR07TargetFailureDiagnostic(t *testing.T) {
+	for _, protocol := range []string{"vnc", "rdp"} {
+		t.Run(protocol, func(t *testing.T) { testTargetFailureDiagnostic(t, protocol) })
+	}
+}
+
+func testTargetFailureDiagnostic(t *testing.T, protocol string) {
 	_, a, srv := r02Server(t, false)
 	daemon, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -398,7 +516,10 @@ func TestR07TargetFailureDiagnostic(t *testing.T) {
 	admin := loginAs(t, srv, "accept-admin")
 	credential := postID(t, srv, "/api/admin/credentials", credInput("failure credential"), admin)
 	body := assetInput("unreachable graphics", credential, "")
-	body["protocol"] = "vnc"
+	body["protocol"] = protocol
+	if protocol == "rdp" {
+		body["rdpSecurity"] = "rdp"
+	}
 	body["host"] = "127.0.0.1"
 	body["port"] = port
 	asset := postID(t, srv, "/api/admin/assets", body, admin)
@@ -437,5 +558,15 @@ func TestR07TargetFailureDiagnostic(t *testing.T) {
 	access, err := a.audit.Access(context.Background(), id)
 	if err != nil || access.Reason != "graphics_target_unavailable" {
 		t.Fatal(access.Reason, err)
+	}
+	if protocol == "rdp" {
+		_, _, err := ws.ReadMessage()
+		if !websocket.IsCloseError(err, websocket.CloseTryAgainLater) {
+			t.Fatalf("transient target failure close = %v", err)
+		}
+		detail := object(t, call(t, srv.URL, "GET", "/api/sessions/"+id, nil, admin, origin))
+		if detail["rdpReconnect"] != "retry" {
+			t.Fatal("temporary target failure stopped recovery", detail["rdpReconnect"])
+		}
 	}
 }

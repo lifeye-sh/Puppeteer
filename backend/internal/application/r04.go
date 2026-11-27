@@ -324,7 +324,7 @@ func (a *App) listSessions(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 func (a *App) sessionDetail(w http.ResponseWriter, r *http.Request) error {
-	v, _, e := a.inspectSession(r, "session.read")
+	v, u, e := a.inspectSession(r, "session.read")
 	if e != nil {
 		return e
 	}
@@ -332,7 +332,7 @@ func (a *App) sessionDetail(w http.ResponseWriter, r *http.Request) error {
 	if e != nil {
 		return e
 	}
-	writeJSON(w, 200, map[string]any{"session": v, "access": access})
+	writeJSON(w, 200, map[string]any{"session": v, "access": access, "rdpReconnect": rdpReconnect(v, u.ID)})
 	return nil
 }
 func (a *App) terminateSession(w http.ResponseWriter, r *http.Request) error {

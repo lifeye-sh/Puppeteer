@@ -17,10 +17,12 @@ export default function useAccessMFA(){
  const [busy,setBusy]=useState(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;sequence.current++;pending.current?.reject(Error('连接已取消'));pending.current=null}},[]);
  const cancel=()=>{sequence.current++;const old=pending.current;pending.current=null;setStatus(undefined);setCode('');setError('');setBusy(false);old?.reject(Error('已取消二次验证'))};
- const verify=async()=>{
-  const attempt=++sequence.current;
-  pending.current?.reject(Error('连接已重新申请'));pending.current=null;
-  setStatus(undefined);setCode('');setError('');setBusy(false);
+ const verify=async(interactive=true)=>{
+  const attempt=interactive?++sequence.current:sequence.current;
+  if(interactive){
+   pending.current?.reject(Error('连接已重新申请'));pending.current=null;
+   setStatus(undefined);setCode('');setError('');setBusy(false);
+  }
   let state:Status;
   try{state=await requests.get<Status>('/account/access-mfa',{errorMode:'local'})}
   catch(e){
@@ -32,6 +34,7 @@ export default function useAccessMFA(){
   if(!alive.current||attempt!==sequence.current)throw Error('连接已取消');
   if(!state.required||state.verified)return;
   if(!state.enrolled)throw Error('连接远程资产需要二次验证，请先在“我的账号”中绑定动态口令。');
+  if(!interactive)throw Error('需要重新验证身份，请点击“重连”并输入动态口令。');
   await new Promise<void>((resolve,reject)=>{pending.current={resolve,reject};setStatus(state)});
  };
  const submit=async()=>{

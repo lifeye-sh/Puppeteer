@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"github.com/gorilla/websocket"
 	"io"
 	"log"
@@ -25,11 +26,50 @@ import (
 )
 
 func graphicsClientFailure(operation string, err error) string {
+	var closed *websocket.CloseError
+	if errors.As(err, &closed) {
+		switch {
+		case closed.Code == 4001 && closed.Text == "resize":
+			return "viewport_resized"
+		case closed.Code == websocket.CloseAbnormalClosure:
+			return "client_transport_lost"
+		default:
+			return "client_disconnected"
+		}
+	}
 	var timeout net.Error
-	if errors.As(err, &timeout) && timeout.Timeout() {
-		return "client_" + operation + "_timeout"
+	if errors.As(err, &timeout) {
+		if timeout.Timeout() {
+			return "client_" + operation + "_timeout"
+		}
+		return "client_transport_lost"
 	}
 	return "client_disconnected"
+}
+
+func rdpRetryable(reason string) bool {
+	switch reason {
+	case "viewport_resized", "client_transport_lost", "client_read_timeout", "client_write_timeout",
+		"guacd_unavailable", "graphics_target_unavailable", "graphics_transport_lost",
+		"graphics_control_write_failed", "clipboard_transport", "server_shutdown":
+		return true
+	}
+	return false
+}
+
+// Only the persisted outcome permits opening a replacement. A close frame
+// may be lost on the network or race an administrator terminating the session.
+func rdpReconnect(v session.Session, actor string) string {
+	if v.Protocol != "rdp" || actor != v.ActorID || v.Terminate {
+		return "stop"
+	}
+	if v.ClosedAt == nil {
+		return "wait"
+	}
+	if v.Reason == "guacd_unavailable" || v.Reason == "graphics_target_unavailable" || (v.ConnectedAt != nil && rdpRetryable(v.Reason)) {
+		return "retry"
+	}
+	return "stop"
 }
 
 func initialRDPSize(query url.Values, quality guac.Quality) (int, int, bool) {
@@ -120,6 +160,28 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 		}
 	}
 	fail := func(reason, message string) error { _ = l.send('0', message); l.stop(reason); return nil }
+	if previous := query.Get("graphicsPreviousSession"); asset.Protocol == "rdp" && previous != "" {
+		if !resource.ValidID(previous) {
+			return fail("invalid_predecessor", "原远程桌面会话无效")
+		}
+		err := a.db.Within(ctx, func(c context.Context) error {
+			old, err := a.sessions.Get(c, previous)
+			if err != nil {
+				return err
+			}
+			if rdpReconnect(old, v.ActorID) != "retry" || old.AssetID != v.AssetID || old.AssetVersion != v.AssetVersion ||
+				old.CredentialVersion != v.CredentialVersion || old.Readonly != v.Readonly {
+				return fault.Denied
+			}
+			return a.sessions.InheritActivity(c, id, previous)
+		})
+		if err != nil {
+			if errors.Is(err, session.ErrIdle) {
+				return fail("idle_timeout", "会话因长时间无操作已断开，请重新连接")
+			}
+			return fail("invalid_predecessor", "原远程桌面会话已结束，无法自动恢复")
+		}
+	}
 	if !validQuality {
 		return fail("graphics_quality_invalid", "未知的远程桌面画质档位")
 	}
@@ -163,6 +225,10 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 	target, e := transport(dc, asset.Host, asset.Port)
 	finishStage(e)
 	if e != nil {
+		var networkErr net.Error
+		if asset.Protocol == "rdp" && !errors.As(e, &networkErr) {
+			return fail("graphics_route_failed", "无法建立已授权的目标连接，请检查网关路径和访问权限")
+		}
 		return fail("graphics_target_unavailable", "无法连接目标端口或网关路径；请查看分阶段耗时，目标拨号与图形服务连接共用资产连接超时")
 	}
 	defer target.Close()
@@ -256,6 +322,7 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 	var recordTime, sendTime, recordMax, sendMax time.Duration
 	var recordedBytes, maxBatchBytes int64
 	var firstFrame bool
+	var desktopWidth, desktopHeight int
 	finishFirstFrame := stage("first_frame", "等待远端认证与首帧")
 	var firstFrameOnce sync.Once
 	reportFirstFrame := func(err error) { firstFrameOnce.Do(func() { finishFirstFrame(err) }) }
@@ -267,7 +334,12 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 			batch, e := batches.Read()
 			if e != nil {
 				reportFirstFrame(e)
-				l.stop("remote_closed")
+				var networkErr net.Error
+				if asset.Protocol == "rdp" && (errors.Is(e, io.EOF) || errors.As(e, &networkErr)) {
+					l.stop("graphics_transport_lost")
+				} else {
+					l.stop("remote_closed")
+				}
 				return
 			}
 			// Reuse only after synchronous persistence and websocket write complete.
@@ -279,6 +351,17 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 			instructionCount += int64(len(batch))
 			for _, instruction := range batch {
 				if asset.Protocol == "rdp" {
+					if !firstFrame && desktopWidth == 0 && len(instruction) == 4 && instruction[0] == "size" && instruction[1] == "0" {
+						w, ew := strconv.ParseUint(instruction[2], 10, 16)
+						h, eh := strconv.ParseUint(instruction[3], 10, 16)
+						if ew == nil && eh == nil && w > 0 && h > 0 {
+							desktopWidth, desktopHeight = int(w), int(h)
+						}
+					}
+					if instruction[0] == "disconnect" {
+						l.stop("remote_session_closed")
+						return
+					}
 					// The drive is managed through authenticated storage APIs. Never
 					// expose guacd's filesystem-object upload/download API to browsers.
 					if instruction[0] == "filesystem" {
@@ -318,6 +401,13 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 				case "error":
 					reportFirstFrame(guac.ErrProtocol)
 					*state = "failed"
+					// Guacamole UPSTREAM_TIMEOUT / NOT_FOUND / UNAVAILABLE. A
+					// session timeout, logoff, conflict or auth error stays final.
+					if asset.Protocol == "rdp" && len(instruction) == 3 && (instruction[2] == "514" || instruction[2] == "519" || instruction[2] == "520") {
+						_ = l.send('0', "远程桌面暂时无法连接")
+						l.stop("graphics_transport_lost")
+						return
+					}
 					_ = l.send('0', "远端图形连接失败，请检查凭据、服务状态和证书指纹")
 					l.stop("graphics_remote_error")
 					return
@@ -359,7 +449,14 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 			if !firstFrame && batch[len(batch)-1][0] == "sync" {
 				firstFrame = true
 				reportFirstFrame(nil)
-				log.Printf("graphics_first_frame session=%s elapsed_ms=%d quality=%s", id, time.Since(connectionStarted).Milliseconds(), quality.Name)
+				dimensions := ""
+				if asset.Protocol == "rdp" {
+					dimensions = fmt.Sprintf(" requested_width=%d requested_height=%d", width, height)
+					if desktopWidth > 0 {
+						dimensions += fmt.Sprintf(" actual_width=%d actual_height=%d", desktopWidth, desktopHeight)
+					}
+				}
+				log.Printf("graphics_first_frame session=%s elapsed_ms=%d quality=%s%s", id, time.Since(connectionStarted).Milliseconds(), quality.Name, dimensions)
 			}
 		}
 	}()
@@ -439,7 +536,7 @@ func (a *App) graphicsSession(r *http.Request, l *liveSession, v session.Session
 		}
 		if p[0] == "size" && asset.Protocol == "rdp" {
 			// Older browsers send viewport updates. The RDP surface is negotiated
-			// once per connection; scaling the existing surface is local.
+			// once per connection; adaptive clients reattach with the new size.
 			continue
 		}
 		if p[0] == "key" || p[0] == "mouse" || p[0] == "touch" {

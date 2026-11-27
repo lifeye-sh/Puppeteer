@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+	"puppeteer/backend/internal/modules/session"
 )
 
 func TestGraphicsWriteSurvivesTemporaryBackpressure(t *testing.T) {
@@ -62,5 +63,38 @@ func TestGraphicsNetworkReason(t *testing.T) {
 	}
 	if got := graphicsClientFailure("read", &websocket.CloseError{Code: websocket.CloseNormalClosure}); got != "client_disconnected" {
 		t.Fatal(got)
+	}
+}
+
+func TestRDPReconnectRequiresOwnerAndRecoverableOutcome(t *testing.T) {
+	now := time.Now()
+	closed := session.Session{Protocol: "rdp", ActorID: "owner", ClosedAt: &now, ConnectedAt: &now}
+	for _, reason := range []string{"idle_timeout", "authorization_lost", "authorization_or_lease_lost",
+		"lease_expired", "terminated", "graphics_remote_error", "credential_unavailable", "remote_session_closed",
+		"recording_failed", "client_disconnected", "graphics_route_failed", "unknown"} {
+		closed.Reason = reason
+		if got := rdpReconnect(closed, "owner"); got != "stop" {
+			t.Errorf("reason %s produced %s", reason, got)
+		}
+	}
+	closed.Reason = "graphics_transport_lost"
+	if got := rdpReconnect(closed, "other"); got != "stop" {
+		t.Fatalf("foreign session = %s", got)
+	}
+	closed.Terminate = true
+	if got := rdpReconnect(closed, "owner"); got != "stop" {
+		t.Fatalf("transport interrupted during administrative termination = %s", got)
+	}
+	closed.Terminate = false
+	closed.ConnectedAt = nil
+	for _, reason := range []string{"guacd_unavailable", "graphics_target_unavailable"} {
+		closed.Reason = reason
+		if got := rdpReconnect(closed, "owner"); got != "retry" {
+			t.Fatalf("temporary failure %s before handshake = %s", reason, got)
+		}
+	}
+	closed.Reason = "client_transport_lost"
+	if got := rdpReconnect(closed, "owner"); got != "stop" {
+		t.Fatalf("unconfirmed browser connection = %s", got)
 	}
 }
