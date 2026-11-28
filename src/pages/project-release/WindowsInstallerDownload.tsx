@@ -45,7 +45,7 @@ export default function WindowsInstallerDownload({projectId, plan}: {projectId: 
                 onClick={() => download.mutate()}>下载 Windows 安装定义</Button>
         </Space>
         <Typography.Text type="secondary">{reviews.data.requireApproval && !approval ? '此环境需要当前申请人的有效审批。' :
-            '目标机操作员使用本机软件授权和冻结的制品 ZIP 执行安装。'}</Typography.Text>
+            '在目标机上，使用此定义和固定的制品 ZIP，按本机策略执行安装、升级或卸载等操作。'}</Typography.Text>
         {download.isError && <Alert type="error" showIcon title={download.error.message}/>}
     </Space>;
 }

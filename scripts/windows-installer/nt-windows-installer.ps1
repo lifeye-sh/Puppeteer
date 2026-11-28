@@ -75,7 +75,7 @@ try {
     if ($Action -eq 'cancel-handoff' -and !($sameApproval -and $handoff)) { throw 'No manual handoff matches this local approval.' }
     if ($handoff -and $Action -ne 'check' -and ($Action -in 'reconcile','cancel-handoff' -or $journal.state -eq 'manual_required' -or ($sameApproval -and $Action -eq $journal.action))) {
         if (!$sameApproval) { throw 'Use the original definition and policy to reconcile or cancel this handoff.' }
-        if ($policy.member -notlike '*.exe' -or !$policy.Contains('manualOnly') -or !$policy.manualOnly -or $journal.action -notin 'install','upgrade' -or $journal.action -notin $policy.actions) {
+        if ($policy.member -notlike '*.exe' -or !$policy.Contains('manualOnly') -or !$policy.manualOnly -or $journal.action -notin 'install','upgrade','uninstall' -or $journal.action -notin $policy.actions) {
             throw 'This software approval does not authorize the recorded manual handoff.'
         }
         if ($Action -eq 'cancel-handoff') {
@@ -86,9 +86,12 @@ try {
             }
         } elseif ($Action -eq 'reconcile' -and $journal.state -eq 'manual_required') {
             $installed = Get-InstallerDetection $policy
-            if ($installed -eq (Get-InstallerVersion $policy.version)) {
+            $uninstall = $journal.action -eq 'uninstall'
+            $matches = $uninstall ? ($null -eq $installed) : ($installed -eq (Get-InstallerVersion $policy.version))
+            if ($matches) {
                 $journal.state = 'manual_verified'
-                $journal.detectedVersion = $installed.ToString()
+                $journal.detectedVersion = $uninstall ? $null : $installed.ToString()
+                if ($uninstall) { $journal.absenceConfirmed = $true }
                 Save-InstallerJournal $stateFile $journal
             }
         } elseif ($Action -ne 'reconcile' -and $Action -ne $journal.action) {
@@ -110,7 +113,7 @@ try {
         return
     }
     $decision = Get-InstallerDecision $policy $Action $installed
-    $manualStart = $decision -eq 'manual_required' -and $policy.member -like '*.exe' -and $Action -in 'install','upgrade'
+    $manualStart = $decision -eq 'manual_required' -and $policy.member -like '*.exe' -and $Action -in 'install','upgrade','uninstall'
     if ($decision -ne 'ready' -and !$manualStart) {
         [ordered]@{planId=$definitionData.planId; product=$Product; action=$Action; state=$decision; expectedVersion=$policy.version; detectedVersion=($installed ? $installed.ToString() : $null)} | ConvertTo-Json
         return

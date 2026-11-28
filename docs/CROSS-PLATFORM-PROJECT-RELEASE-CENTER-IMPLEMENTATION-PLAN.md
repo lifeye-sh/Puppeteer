@@ -195,6 +195,8 @@ PDR-00/01 冻结以下逻辑实体，物理表按实现约定命名：
 
 **PDR-18 开发进度（2026-11-27）**　人工 EXE 安装支持登记交接、复核或取消。固定 Windows 计划新增桌面会话公钥登记、一次采样授权和签名记录导入，运行结果按资产、用户和采样时间查看。已在本机 Windows 与隔离发布中心验证；指定资产 `work` 的远程桌面试点待完成。[验收记录](backend/acceptance/PDR-18-desktop-session.md) · [人工安装操作指南](backend/implementation/windows-installers.md#人工安装或升级-exe)
 
+**PDR-18 开发进度（2026-11-28）**　人工 EXE 卸载支持按目标资产和已批准的安装版本登记交接。目标用户手动卸载后，操作员可将本机复核或取消记录导入同一计划。[人工卸载指南](backend/implementation/windows-installers.md#人工卸载-exe)
+
 ## 8. 测试矩阵与发布门槛
 
 ### 8.1 环境和样例

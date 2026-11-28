@@ -115,7 +115,7 @@ func TestProjectWindowsInstallerDefinition(t *testing.T) {
 		t.Fatal("unexpected observations")
 	}
 	t.Run("manual handoff", func(t *testing.T) {
-		testManualInstallerHandoff(t, server, owner, selected, checks)
+		testManualInstallerHandoff(t, pool, server, owner, selected, checks)
 	})
 	var uid string
 	if err := pool.QueryRow(context.Background(), "SELECT owner_id FROM release_projects WHERE id=$1", project).Scan(&uid); err != nil {

@@ -62,7 +62,7 @@ EXE 的静默修复和卸载须使用该版本已核对的同一个安装文件�
 
 ## 人工安装或升级 EXE
 
-本机策略设置 `"manualOnly": true`，在 `actions` 中批准 `install` 或 `upgrade`。首次安装要求软件尚未登记，升级要求已登记版本低于目标版本。使用向导的 MSI 及其他动作仍只提供人工处理提示。
+本机策略设置 `"manualOnly": true`，在 `actions` 中批准 `install` 或 `upgrade`。首次安装要求软件尚未登记，升级要求已登记版本低于目标版本。卸载操作见下文的人工卸载流程。
 
 1. 在目标机使用原安装定义、策略和制品 ZIP 执行已批准的动作，保存输出。例如首次安装时运行以下命令。升级时将动作改为 `upgrade`。
 
@@ -83,7 +83,23 @@ EXE 的静默修复和卸载须使用该版本已核对的同一个安装文件�
 
 发布中心按操作员导入的顺序登记交接、复核或取消。版本复核表示本机检测到指定发布者和版本。如需核实程序是否已在目标用户的桌面启动，请按[桌面会话采样指南](windows-desktop-session.md)登记独立的运行记录。
 
-开发回归使用 Windows 本机账户、注册表检测和测试 ZIP 创建首份交接记录，后续版本变化使用隔离夹具模拟。四份由 Windows 工具生成的[测试记录](../../../backend/internal/application/testdata/installer-journals)覆盖安装复核和升级取消。后端用这些记录校验字段与状态转换，并在 PostgreSQL 上通过 HTTP 导入用例验证权限、导入顺序和重复提交。
+后端使用 Windows 工具生成的记录校验安装、升级和卸载的交接、复核与取消，并通过 PostgreSQL 和 HTTP 导入测试检查权限、导入顺序和重复提交。[测试记录](../../../backend/internal/application/testdata/installer-journals)
+
+## 人工卸载 EXE
+
+1. 在目标资产的固定计划下载新的 Windows 安装定义。在本机策略中设置 `"manualOnly": true` 和 `"actions": ["uninstall"]`。核对软件的安装范围、发布者、卸载注册表子键及批准卸载的版本。用户级软件由同一个 Windows 用户操作。
+2. 用原制品 ZIP 登记交接。以下示例针对用户级软件 `accounting`。
+
+   ```powershell
+   $target = @{ Scope = 'user'; Product = 'accounting'; Definition = '.\definition.json' }
+   ./nt-windows-installer.ps1 @target -Action uninstall -Archive .\accounting.zip > .\handoff.json
+   ```
+
+   已安装版本与策略匹配时，工具生成 `manual_required` 记录。首次检测就已缺失时，工具返回 `already_absent`，本次流程到此结束。
+3. 在定义有效期内，将 `handoff.json` 导入发布计划的「安装与任务」。确认页面已登记待卸载后，由目标用户通过 Windows 的已安装应用列表或厂商卸载向导完成卸载。
+4. 执行 `./nt-windows-installer.ps1 @target -Action reconcile > .\verification.json`。工具确认批准位置的卸载登记已消失时，生成 `manual_verified`，记录中同时含有 `"absenceConfirmed": true` 和 `"detectedVersion": null`。将这份文件导入同一计划即可查看结果。若仍能检测到程序，或检测遇到权限、发布者、版本等问题，请核对目标机后再复核。
+
+若决定放弃待办，执行 `cancel-handoff` 并将取消记录导入该计划。取消交接后，可用 `check` 查询目标机上的实际安装状态。
 
 ## 执行与恢复
 

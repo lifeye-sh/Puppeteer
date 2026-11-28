@@ -65,6 +65,12 @@ func TestInstallerManualJournalValidation(t *testing.T) {
 		{"manual_required", "upgrade", "2.9.99", "2.9.99", true},
 		{"manual_verified", "upgrade", "2.9.99", "2.10.0.0", true},
 		{"manual_cancelled", "upgrade", "2.9.99", "2.9.99", true},
+		{"manual_required", "uninstall", "2.10.0", "2.10.0", true},
+		{"manual_cancelled", "uninstall", "2.10.0", "2.10.0", true},
+		{"manual_required", "uninstall", "1.0", "1.0", false},
+		{"manual_required", "uninstall", "2.10", "", false},
+		{"manual_cancelled", "uninstall", "2.10", "1.0", false},
+		{"manual_verified", "uninstall", "2.10", "", false}, // Missing explicit absence confirmation.
 		{"manual_required", "repair", "", "", false},
 		{"manual_verified", "uninstall", "", "", false},
 		{"manual_cancelled", "downgrade", "2.11", "2.11", false},

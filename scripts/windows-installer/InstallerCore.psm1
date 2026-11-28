@@ -89,7 +89,7 @@ function Get-InstallerDecision($Policy, [string]$Action, $Installed) {
     }
     if ($Action -cnotin $Policy.actions) { throw 'Requested operation is not authorized by local policy.' }
     $manual = $Policy.Contains('manualOnly') -and $Policy.manualOnly -eq $true
-    if ($manual -and ($Policy.member -notlike '*.exe' -or $Action -notin 'install','upgrade')) { return 'manual_required' }
+    if ($manual -and ($Policy.member -notlike '*.exe' -or $Action -notin 'install','upgrade','uninstall')) { return 'manual_required' }
     if ($Action -eq 'uninstall' -and $null -eq $Installed) { return 'already_absent' }
     if (($Action -eq 'install' -or $Action -eq 'upgrade') -and $Installed -eq $expected) { return 'already_installed' }
     switch ($Action) {

@@ -29,6 +29,7 @@ type installerJournal struct {
 	Expected          string     `json:"expectedVersion"`
 	Previous          *string    `json:"previousVersion"`
 	Detected          *string    `json:"detectedVersion"`
+	AbsenceConfirmed  bool       `json:"absenceConfirmed,omitempty"`
 	Boot              string     `json:"boot"`
 	State             string     `json:"state"`
 	ExitCode          *int32     `json:"exitCode"`
@@ -73,6 +74,11 @@ func (j *installerJournal) validate(now time.Time) error {
 	if j.RebootRequestedAt != nil && (j.RebootRequestedAt.IsZero() || j.RebootRequestedAt.After(j.UpdatedAt) || !slices.Contains([]string{"reboot_pending", "succeeded", "detection_failed"}, j.State)) {
 		return fault.Invalid
 	}
+	// Only a checked uninstall may attest that the product is absent. A missing
+	// detectedVersion alone also represents unavailable detection in older journals.
+	if j.AbsenceConfirmed != (j.Action == "uninstall" && j.State == "manual_verified") {
+		return fault.Invalid
+	}
 	matches := j.Action == "uninstall" && j.Detected == nil || j.Action != "uninstall" && j.Detected != nil && versionParts(*j.Detected) == versionParts(j.Expected)
 	switch j.State {
 	case "manual_required", "manual_verified", "manual_cancelled":
@@ -90,6 +96,10 @@ func (j *installerJournal) validate(now time.Time) error {
 			}
 			previous, expected := versionParts(*j.Previous), versionParts(j.Expected)
 			if slices.Compare(previous[:], expected[:]) >= 0 {
+				return fault.Invalid
+			}
+		case "uninstall":
+			if j.Previous == nil || versionParts(*j.Previous) != versionParts(j.Expected) {
 				return fault.Invalid
 			}
 		default:
@@ -176,8 +186,21 @@ func (a *App) routesProjectInstallerObservations(h func(string, func(http.Respon
 			project, plan := r.PathValue("id"), r.PathValue("planId")
 			var j installerJournal
 			if r.Method == "POST" {
-				if e = decode(w, r, &j); e != nil {
+				// A verified removal must explicitly report a null detected version.
+				// Older observations may omit this field when detection was unavailable.
+				input := struct {
+					*installerJournal
+					Detected json.RawMessage `json:"detectedVersion"`
+				}{installerJournal: &j}
+				if e = decode(w, r, &input); e != nil {
 					return e
+				}
+				if input.Detected != nil {
+					if json.Unmarshal(input.Detected, &j.Detected) != nil {
+						return problem(400, "invalid_body", "请求格式或字段无效")
+					}
+				} else if j.AbsenceConfirmed {
+					return fault.Invalid
 				}
 				if e = j.validate(time.Now().UTC()); e != nil {
 					return e
@@ -230,7 +253,7 @@ func (a *App) routesProjectInstallerObservations(h func(string, func(http.Respon
 						v.Source = "operator_import"
 						items = append(items, v)
 					}
-					result = map[string]any{"items": items, "canImport": access.Deploy, "supportsManualHandoff": true}
+					result = map[string]any{"items": items, "canImport": access.Deploy, "supportsManualHandoff": true, "supportsManualUninstall": true}
 					return rows.Err()
 				}
 				if d.ID != j.PlanID || d.SnapshotSHA256 != j.Snapshot || d.Snapshot.Artifact.SHA256 != j.Artifact {

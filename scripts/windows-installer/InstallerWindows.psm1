@@ -51,6 +51,24 @@ function Assert-InstallerAccess($Store, [string]$Path) {
     }
 }
 
+function Assert-InstallerKeyAbsent($Base, [string]$Product) {
+    # A null OpenSubKey alone is insufficient evidence for a manual removal.
+    # Confirm that a readable ancestor no longer lists the next path component.
+    $parent = $Base
+    try {
+        foreach ($name in @('SOFTWARE','Microsoft','Windows','CurrentVersion','Uninstall',$Product)) {
+            if ($parent.GetSubKeyNames() -notcontains $name) { return }
+            $child = $parent.OpenSubKey($name,$false)
+            if ($null -eq $child) { throw 'Uninstall registration could not be read. Retry detection.' }
+            if ($parent -ne $Base) { $parent.Dispose() }
+            $parent = $child
+        }
+        throw 'Uninstall registration is present. Retry detection.'
+    } finally {
+        if ($parent -ne $Base) { $parent.Dispose() }
+    }
+}
+
 function Get-InstallerDetection($Policy) {
     $hive = $Policy.scope -eq 'machine' ? 'LocalMachine' : 'CurrentUser'
     $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive,$Policy.registryView)
@@ -71,7 +89,12 @@ function Get-InstallerDetection($Policy) {
         }
         $key = $base.OpenSubKey(('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\' + $product),$false)
         if ($registeredMsi -and $null -eq $key) { throw 'Related MSI is outside the approved registry scope or view.' }
-        if ($null -eq $key) { return $null }
+        if ($null -eq $key) {
+            if ($Policy.member -like '*.exe' -and $Policy.Contains('manualOnly') -and $Policy.manualOnly -and 'uninstall' -in $Policy.actions) {
+                Assert-InstallerKeyAbsent $base $product
+            }
+            return $null
+        }
         try {
             if ([string]$key.GetValue('Publisher') -cne $Policy.publisher) { throw 'Detected software belongs to another publisher.' }
             $version = Get-InstallerVersion ([string]$key.GetValue('DisplayVersion'))

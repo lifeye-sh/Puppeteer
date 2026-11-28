@@ -11,9 +11,10 @@ function Rejected([scriptblock]$Operation) {
     try { & $Operation } catch { return }
     throw 'Expected refusal.'
 }
-function Assert-FixtureReceipt([string]$File,[string]$Name,[bool]$Maintenance,[switch]$Manual) {
+function Assert-FixtureReceipt([string]$File,[string]$Name,[bool]$Maintenance,[switch]$Manual,[switch]$Absent) {
     $required = @('planId','assetId','snapshotSha256','definitionSha256','policySha256','artifactSha256','product','scope','action','expectedVersion','previousVersion','detectedVersion','boot','state','exitCode','updatedAt')
     if ($Maintenance) { $required += 'rebootRequestedAt' }
+    if ($Absent) { $required += 'absenceConfirmed' }
     $json = [Text.Json.JsonDocument]::Parse([IO.File]::ReadAllText($File))
     try {
         $properties = @($json.RootElement.EnumerateObject())
@@ -22,6 +23,8 @@ function Assert-FixtureReceipt([string]$File,[string]$Name,[bool]$Maintenance,[s
             if ($item.Name -notin $required) { throw 'Unexpected installer observation property.' }
             $kind = $item.Value.ValueKind.ToString()
             if ($item.Name -eq 'exitCode') { Equal $kind ($Manual ? 'Null' : 'Number') }
+            elseif ($item.Name -eq 'absenceConfirmed') { Equal $kind True }
+            elseif ($Absent -and $item.Name -eq 'detectedVersion') { Equal $kind Null }
             elseif ($item.Name -in 'previousVersion','detectedVersion' -and $kind -eq 'Null') { continue }
             else { Equal $kind String }
         }
@@ -106,6 +109,15 @@ try {
     Rejected { New-InstallerProcess $msi install $policy }
     $policy.publisher = 'NT acceptance'
     Equal (Get-InstallerDetection $policy) $null
+    # A listed but unreadable registry path and a failed enumeration are both
+    # inconclusive. These read-only doubles never create registry entries.
+    $registry = Get-Module InstallerWindows
+    $unreadable = [pscustomobject]@{}
+    $unreadable | Add-Member ScriptMethod GetSubKeyNames { return @('SOFTWARE') }
+    $unreadable | Add-Member ScriptMethod OpenSubKey { param($name,$writable) return $null }
+    Rejected { & $registry { param($key,$product) Assert-InstallerKeyAbsent $key $product } $unreadable $product }
+    $unreadable | Add-Member ScriptMethod GetSubKeyNames { throw [UnauthorizedAccessException]::new() } -Force
+    Rejected { & $registry { param($key,$product) Assert-InstallerKeyAbsent $key $product } $unreadable $product }
     if (!(Get-InstallerBoot)) { throw 'Native boot identity missing.' }
     # Compile a harmless EXE which checks distinct argv and returns a vendor
     # reboot code. It has no registry, filesystem, service, or reboot actions.
@@ -349,6 +361,51 @@ Export-ModuleMember -Function Get-InstallerDetection,Get-InstallerBoot,Get-Insta
         Equal $simple.state manual_required
         Equal ($simple.PSObject.Properties.Name -contains 'policySha256') $false
         Equal (Get-FileHash $journalFile).Hash $cancelledDigest
+
+        Set-FixtureAuthorization uninstall '/unused'
+        $policy.Remove('arguments')
+        [IO.File]::WriteAllText($policyPath,($policy | ConvertTo-Json))
+        [IO.File]::WriteAllText($versionFile,'2.1')
+        Rejected { & $fixtureEntry @params -Action uninstall -Archive $zipFile }
+        [IO.File]::WriteAllText($versionFile,'absent')
+        Equal ((& $fixtureEntry @params -Action uninstall | ConvertFrom-Json).state) already_absent
+        Equal (Get-FileHash $journalFile).Hash $cancelledDigest
+        [IO.File]::WriteAllText($versionFile,'2.0')
+        Rejected { & $fixtureEntry @params -Action uninstall -Archive $exe }
+        $handoff = & $fixtureEntry @params -Action uninstall -Archive $zipFile | ConvertFrom-Json
+        Equal $handoff.state manual_required
+        Equal $handoff.previousVersion '2.0.0.0'
+        Equal $handoff.detectedVersion $handoff.previousVersion
+        Assert-FixtureReceipt $journalFile 'manual-uninstall-required' $false -Manual
+        $pendingRemoval = [IO.File]::ReadAllText($journalFile)
+        $pendingDigest = (Get-FileHash $journalFile).Hash
+        foreach ($version in '2.0','2.1') {
+            [IO.File]::WriteAllText($versionFile,$version)
+            Equal ((& $fixtureEntry @params -Action reconcile | ConvertFrom-Json).state) manual_required
+            Equal ((& $fixtureEntry @params -Action uninstall | ConvertFrom-Json).state) manual_required
+        }
+        [IO.File]::WriteAllText($versionFile,'unknown')
+        Rejected { & $fixtureEntry @params -Action reconcile }
+        Equal (Get-FileHash $journalFile).Hash $pendingDigest
+        $cancelled = & $fixtureEntry @params -Action cancel-handoff | ConvertFrom-Json
+        Equal $cancelled.state manual_cancelled
+        Equal $cancelled.detectedVersion $handoff.detectedVersion
+        Assert-FixtureReceipt $journalFile 'manual-uninstall-cancelled' $false -Manual
+        Equal ((& $fixtureEntry @params -Action reconcile | ConvertFrom-Json).state) manual_cancelled
+
+        # Exercise the other terminal branch of the same test handoff. The native
+        # registry lookup reads the random fixture identity, which was never installed.
+        [IO.File]::WriteAllText($journalFile,$pendingRemoval)
+        $verified = & $entry @params -Action reconcile | ConvertFrom-Json
+        Equal $verified.state manual_verified
+        Equal $verified.previousVersion $handoff.previousVersion
+        Equal $verified.detectedVersion $null
+        Assert-FixtureReceipt $journalFile 'manual-uninstall-verified' $false -Manual -Absent
+        $verifiedDigest = (Get-FileHash $journalFile).Hash
+        [IO.File]::WriteAllText($versionFile,'2.0')
+        Equal ((& $fixtureEntry @params -Action reconcile | ConvertFrom-Json).state) manual_verified
+        Rejected { & $fixtureEntry @params -Action cancel-handoff }
+        Equal (Get-FileHash $journalFile).Hash $verifiedDigest
         $policy.manualOnly = $false
     } finally {
         foreach ($pair in @(@($testPolicyDir,('product-'+$label)),@($testStateDir,$stateName))) {
