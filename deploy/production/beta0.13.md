@@ -2,7 +2,7 @@
 
 ## 跨平台发布中心三期
 
-升级这版源码候选会迁移数据库至 165，系统能力修订号为 135。已使用含旧项目、审批、发布计划和桌面采样回执的隔离数据库验证从 159 升级到 165，并核对备份恢复后的记录。发布计划按部署方式显示可用操作。
+升级这版源码候选会迁移数据库至 165，系统能力修订号为 135。已分别验证日常数据副本从 158 升级、含桌面采样回执的隔离数据库从 159 升级，以及使用升级前备份恢复旧版。发布计划按部署方式显示可用操作。[候选镜像与升级记录](../../docs/backend/acceptance/PDR-phase-three-rollout.md)
 
 - Windows 桌面计划可以分组发放安装包、登记安装结果，并在已授权用户的会话中启动程序或启用登录启动。[桌面会话](../../docs/backend/implementation/windows-desktop-session.md) · [终端分批](../../docs/backend/implementation/desktop-distribution-batches.md) · [绿色软件](../../docs/backend/implementation/windows-desktop-packages.md)
 - 管理员绑定蓝、绿两个应用入口后，操作员可在计划中调整真实请求的比例。页面显示两端健康、请求量、错误率和响应耗时，越过设定阈值时流量返回蓝端。[配置蓝绿路由](../../docs/backend/implementation/release-traffic.md)
