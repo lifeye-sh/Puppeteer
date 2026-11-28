@@ -72,4 +72,21 @@ $env:NT_TEST_WINDOWS_CONTAINER_ISOLATION = 'process'
 go test -v ./internal/agent -run '^TestNativeWindowsContainerLifecycle$' -count=1
 ```
 
-2026-11-28 开发环境运行 Linux Docker 引擎。主机兼容矩阵和执行分支通过隔离测试覆盖；每个具体主机与基础镜像组合的原生结果，须由对应 Windows Docker 引擎运行以上测试取得。
+### 用两个版本核对真实 HTTP 响应
+
+准备一台独立的 Windows x64 容器主机或虚拟机。例如 Windows Server 2022（20348）配 Server Core LTSC 2022，可使用进程隔离。主机本地 Docker 命名管道需要能报告 `windows/amd64`；测试账号需要能创建、启动和删除测试容器。为同一测试仓库准备两个单平台镜像摘要，并分配一个专用空闲 TCP 端口，让测试程序通过主机回环地址读取服务。
+
+两个镜像都使用本仓库的 [Dockerfile 和 HTTP 样例](../../../backend/fixtures/project-release/windows-container/)。构建上下文为该目录，`BASE_IMAGE` 指定兼容的 Server Core 镜像，`FIXTURE_VERSION` 分别取 `v1`、`v2`。将同一测试仓库中这两个镜像的摘要预先拉取至目标引擎。在专用 Windows 主机的 `backend` 目录执行以下命令，端口替换为分配值。
+
+```powershell
+$env:NT_TEST_WINDOWS_DOCKER_BINARY = (Get-Command docker.exe).Source
+$env:NT_TEST_WINDOWS_CONTAINER_IMAGE = 'registry.example.org/team/catalog@sha256:替换为v1摘要'
+$env:NT_TEST_WINDOWS_CONTAINER_IMAGE_V2 = 'registry.example.org/team/catalog@sha256:替换为v2摘要'
+$env:NT_TEST_WINDOWS_CONTAINER_HOST_PORT = '18080'
+$env:NT_TEST_WINDOWS_CONTAINER_ISOLATION = 'process'
+& .\fixtures\project-release\windows-container\Verify-HttpLifecycle.ps1
+```
+
+测试先核对两个镜像的兼容性，再执行首次发布、升级、回滚。每步都从主机向已发布的端口请求 `/version`。验收脚本检查具名测试通过，并从日志中核对同一端口依次收到 HTTP 200 和精确正文 `v1`、`v2`、`v1`；测试跳过或缺少任一响应均会失败。完整日志会保存在运行目录，包含主机及镜像构建号、隔离方式、镜像摘要与候选容器的发布 ID。已预编译 Windows amd64 的 `internal/agent` 测试程序时，可传入 `-TestExecutable 'C:\试点\agent.test.exe'`，目标机无需安装 Go。
+
+2026-11-28 开发环境运行 Linux Docker 引擎。主机兼容矩阵和执行分支通过隔离测试覆盖。原生结果按实际完成上述测试的主机和镜像组合记录。
