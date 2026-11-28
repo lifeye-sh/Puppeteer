@@ -6,7 +6,7 @@
 
 - Windows 桌面计划可以分组发放安装包、登记安装结果，并在已授权用户的会话中启动程序或启用登录启动。[桌面会话](../../docs/backend/implementation/windows-desktop-session.md) · [终端分批](../../docs/backend/implementation/desktop-distribution-batches.md) · [绿色软件](../../docs/backend/implementation/windows-desktop-packages.md)
 - 管理员绑定蓝、绿两个应用入口后，操作员可在计划中调整真实请求的比例。页面显示两端健康、请求量、错误率和响应耗时，越过设定阈值时流量返回蓝端。[配置蓝绿路由](../../docs/backend/implementation/release-traffic.md)
-- Windows 容器部署单元可核对主机与镜像兼容性、部署固定摘要的镜像、检查健康并回滚。原生 Windows Engine 的主机与镜像组合需在相应主机上验证。[Windows 容器执行器](../../docs/backend/implementation/windows-containers.md)
+- Windows 容器部署单元可核对主机与镜像兼容性、部署固定摘要的镜像、检查健康并回滚。在 Windows 11 Pro 构建 26300 和 Server Core LTSC 2022 构建 20348.5873 上，进程隔离和 Hyper-V 隔离均已验证首次发布、升级和回滚的实际 HTTP 响应。[Windows 容器执行器](../../docs/backend/implementation/windows-containers.md)
 - Kubernetes 计划可跨集群更新已授权命名空间内的 Deployment。每个目标单独记录进度和失败原因，可只重试失败目标或恢复原镜像。[多集群发布](../../docs/backend/implementation/kubernetes-releases.md)
 - 失败或结果未明的运行可发起 AI 分析。授权限定到原运行和目标，超出授权的建议可转为新的变更计划并重新审批。[受控 AI 修复](../../docs/backend/implementation/release-ai-repair.md)
 
