@@ -49,17 +49,31 @@ func ParseSchedule(spec, zone string) (cron.Schedule, error) {
 	return c, nil
 }
 func NextRuns(spec, zone string, after time.Time) ([]time.Time, error) {
+	return NextOccurrences(spec, zone, after, 10)
+}
+
+// NextOccurrences returns the requested number of strictly future cron times.
+func NextOccurrences(spec, zone string, after time.Time, count int) ([]time.Time, error) {
+	if count < 1 || count > 10 {
+		return nil, fault.Invalid
+	}
 	c, e := ParseSchedule(spec, zone)
 	if e != nil {
 		return nil, e
 	}
-	out := []time.Time{}
-	for i := 0; i < 10; i++ {
-		after = c.Next(after)
-		if after.IsZero() {
+	out := make([]time.Time, 0, count)
+	for i := 0; i < count; i++ {
+		next := c.Next(after)
+		if next.IsZero() {
+			// cron/v3 searches five years. Consecutive leap days can be eight
+			// years apart across a century, so overlap a second search window.
+			next = c.Next(after.AddDate(4, 0, 0))
+		}
+		if next.IsZero() {
 			return nil, fault.Invalid
 		}
-		out = append(out, after)
+		out = append(out, next)
+		after = next
 	}
 	return out, nil
 }

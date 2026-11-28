@@ -10,15 +10,18 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"net/http"
 	"net/http/httptest"
-	"puppeteer/backend/internal/modules/identity"
 	"os"
+	"puppeteer/backend/internal/modules/identity"
 	"sync"
 	"testing"
 	"time"
 )
 
 func r02Server(t *testing.T, captcha bool) (*pgxpool.Pool, *App, *httptest.Server) {
-	p := testPool(t)
+	return r02ServerWithPool(t, captcha, testPool(t))
+}
+func r02ServerWithPool(t *testing.T, captcha bool, p *pgxpool.Pool) (*pgxpool.Pool, *App, *httptest.Server) {
+	t.Helper()
 	tlsMode := os.Getenv("NT_TEST_TRANSPORT") == "https"
 	a := New(p, Config{AllowedOrigins: []string{origin}, VaultKey: bytes.Repeat([]byte{43}, 32), EncryptionKey: bytes.Repeat([]byte{42}, 32), CaptchaRequired: captcha, SecureCookies: tlsMode})
 	var srv *httptest.Server

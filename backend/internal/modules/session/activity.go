@@ -16,6 +16,21 @@ func (s *Service) Activity(ctx context.Context, id string) error {
 	return s.db.Within(ctx, func(c context.Context) error { return s.checkIdle(c, id, true) })
 }
 
+// Preserve the original input deadline when a fresh ticket restores an RDP
+// connection. The caller validates the predecessor under this transaction.
+func (s *Service) InheritActivity(ctx context.Context, id, previous string) error {
+	tag, err := s.db.Exec(ctx, `UPDATE sessions AS current SET last_activity_at=prior.last_activity_at
+ FROM sessions AS prior WHERE current.id=$1 AND prior.id=$2 AND current.state='connecting'
+ AND current.auth_hash=prior.auth_hash AND prior.closed_at IS NOT NULL`, id, previous)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
+		return fault.Denied
+	}
+	return s.checkIdle(ctx, id, false)
+}
+
 func (s *Service) checkIdle(ctx context.Context, id string, touch bool) error {
 	policy, e := system.New(s.db).SecurityConfiguration(ctx)
 	if e != nil {

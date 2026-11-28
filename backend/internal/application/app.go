@@ -46,6 +46,8 @@ const Release = buildmeta.Release
 const CapabilitiesRevision = buildmeta.CapabilitiesRevision
 
 type Config struct {
+	ProjectReleaseDisabled      bool
+	ProjectJenkinsEndpoints     []string
 	MP4OnDemand                 bool
 	ResourceProfile             string
 	ManagedHTTPAddr             string
@@ -118,6 +120,7 @@ type App struct {
 	hashSlots                chan struct{}
 	aiSlots                  chan struct{}
 	probeSlots               chan struct{}
+	projectFileSlots         chan struct{}
 	resources                *resource.Service
 	vault                    *vault.Service
 	connectivity             *connectivity.Service
@@ -143,6 +146,10 @@ type attempt struct {
 }
 
 func New(pool *pgxpool.Pool, c Config) *App {
+	if validateProjectSourceEndpoints(c.ProjectJenkinsEndpoints) != nil {
+		panic("invalid project source endpoint configuration")
+	}
+	c.ProjectJenkinsEndpoints = append([]string(nil), c.ProjectJenkinsEndpoints...)
 	if c.DatabaseProxyName == "" {
 		c.DatabaseProxyName = "localhost"
 	}
@@ -150,7 +157,7 @@ func New(pool *pgxpool.Pool, c Config) *App {
 	if len(c.EncryptionKey) != 32 || len(c.VaultKey) != 32 {
 		panic("32-byte MFA encryption key required")
 	}
-	a := &App{databasePasswords: databaseauth.NewVerifier(), db: db, identity: identity.New(db, c.EncryptionKey), system: system.New(db), audit: audit.New(db), authz: authorization.New(db), config: c, resources: resource.New(db), vault: vault.New(db, c.VaultKey), connectivity: connectivity.New(db), sessions: session.New(db), files: files.New(db), fileSlots: make(chan struct{}, 4), live: map[string]*liveSession{}, probeSlots: make(chan struct{}, 4), hashSlots: make(chan struct{}, 4), attempts: map[string]attempt{}}
+	a := &App{databasePasswords: databaseauth.NewVerifier(), db: db, identity: identity.New(db, c.EncryptionKey), system: system.New(db), audit: audit.New(db), authz: authorization.New(db), config: c, resources: resource.New(db), vault: vault.New(db, c.VaultKey), connectivity: connectivity.New(db), sessions: session.New(db), files: files.New(db), fileSlots: make(chan struct{}, 4), live: map[string]*liveSession{}, probeSlots: make(chan struct{}, 4), projectFileSlots: make(chan struct{}, 2), hashSlots: make(chan struct{}, 4), attempts: map[string]attempt{}}
 	if c.StartFrozen {
 		a.maintenance.Store(true)
 	}
@@ -203,6 +210,15 @@ func decode(w http.ResponseWriter, r *http.Request, v any) error {
 		return problem(415, "json_required", "请求必须使用 JSON")
 	}
 	limit := int64(16 * 1024)
+	if r.Pattern == "PUT /api/projects/{id}/units/{unitId}/runtime" {
+		limit = 512 * 1024
+	}
+	if r.Pattern == "POST /api/projects/{id}/secrets" || r.Pattern == "PUT /api/projects/{id}/secrets/{secretId}" {
+		limit = 128 * 1024 // 16 KiB secret plus JSON escaping and metadata.
+	}
+	if r.Pattern == "PUT /api/projects/{id}/environments/{environmentId}/variables" {
+		limit = 3 << 20 // 100 values of 4 KiB, including worst-case JSON escaping.
+	}
 	if r.URL.Path == "/api/admin/grants/batch" {
 		limit = 64 * 1024
 	}
@@ -381,6 +397,26 @@ func (a *App) handler(registered func(string)) http.Handler {
 	a.routesR09WebsiteRecords(handle)
 	a.routesR09ACME(handle)
 	a.routesR10Snippets(handle)
+	a.routesProjectRelease(handle)
+	a.routesProjectVariables(handle)
+	a.routesProjectRuntime(handle)
+	a.routesProjectArtifacts(handle)
+	a.routesProjectSources(handle)
+	a.routesProjectUnitArtifact(handle)
+	a.routesProjectArtifactInspection(handle)
+	a.routesProjectVersions(handle)
+	a.routesProjectPlans(handle)
+	a.routesProjectRollouts(handle)
+	a.routesProjectTaskArchives(handle)
+	a.routesProjectRecovery(handle)
+	a.routesProjectPlanDrift(handle)
+	a.routesProjectInstallerObservations(handle)
+	a.routesProjectPlanWebhooks(handle)
+	a.routesProjectPlanSchedules(handle)
+	a.routesProjectPlanServiceGrants(handle)
+	handle("POST /api/project-service-grants/{grantId}/drafts", a.projectServiceGrantDraft)
+	a.routesProjectPreflight(handle)
+	a.routesProjectProbes(handle)
 	a.routesR10Tasks(handle)
 	a.routesR10Rotation(handle)
 	a.routesAccessRetention(handle)
@@ -514,6 +550,9 @@ func (a *App) handler(registered func(string)) http.Handler {
 			return e
 		}
 		caps := Capabilities()
+		if a.config.ProjectReleaseDisabled {
+			disableProjectReleaseCapabilities(caps)
+		}
 		if a.config.GuacdAddr != "" && a.config.GuacdRelayHost != "" {
 			caps["features"].(map[string]any)["session.graphics"] = map[string]any{"state": "available", "reason": nil}
 		}
@@ -579,11 +618,11 @@ func (a *App) handler(registered func(string)) http.Handler {
 		id := identity.NewToken()[:24]
 		r.Header.Set("X-Internal-Request-ID", id)
 		w.Header().Set("X-Request-ID", id)
-		// Only credential-based native enrollment is exempt from browser Origin checks.
+		// Machine clients authenticate separately on their designated endpoints.
 		nativeEnroll := r.Method == "POST" && (r.URL.Path == "/api/agent/v1/enroll" || r.URL.Path == "/api/agent/v1/rotate") && r.Header.Get("Origin") == "" && token(r) == ""
 		nativeOAuth := r.Method == "POST" && (r.URL.Path == "/api/oidc/server/token" || r.URL.Path == "/api/oidc/server/revoke" || r.URL.Path == "/api/oidc/server/introspect") && r.Header.Get("Origin") == "" && token(r) == ""
 		nativeSession := ((r.Method == "POST" && (r.URL.Path == "/api/native/v1/connect" || r.URL.Path == "/api/native/v1/rdp-file" || r.URL.Path == "/api/native/v1/access-mfa")) || (r.Method == "DELETE" && strings.HasPrefix(r.URL.Path, "/api/native/v1/sessions/"))) && r.Header.Get("Origin") == "" && token(r) == "" && strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if r.Method != "GET" && r.Method != "HEAD" && !nativeEnroll && !nativeOAuth && !nativeSession && !internalDeploymentRequest(r) {
+		if r.Method != "GET" && r.Method != "HEAD" && !nativeEnroll && !nativeOAuth && !nativeSession && !nativeProjectPlanWebhook(r) && !nativeProjectServiceGrantDraft(r) && !nativeProjectTaskBinding(r) && !internalDeploymentRequest(r) {
 			allowed := a.allowsBrowserOrigin(r)
 			if !allowed {
 				a.failure(w, r, problem(403, "origin_denied", "请求来源未授权"))
@@ -591,6 +630,19 @@ func (a *App) handler(registered func(string)) http.Handler {
 			}
 		}
 		timeout := 15 * time.Second
+		if strings.HasPrefix(r.URL.Path, "/api/projects/") {
+			_, pattern := mux.Handler(r)
+			if budget := projectReleaseRequestTimeout(pattern); budget > 0 {
+				timeout = budget
+				// The management listener also imposes socket deadlines. Keep enough
+				// time to return the final receipt after the operation times out.
+				controller := http.NewResponseController(w)
+				_ = controller.SetWriteDeadline(time.Now().Add(budget + 5*time.Second))
+				if pattern == "POST /api/projects/{id}/artifacts" {
+					_ = controller.SetReadDeadline(time.Now().Add(budget))
+				}
+			}
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/internal/deployment-") || strings.HasPrefix(r.URL.Path, "/api/admin/updates") || r.URL.Path == "/api/admin/deployment/preflight" || r.URL.Path == "/api/admin/deployment/tasks" {
 			timeout = 60 * time.Second
 		}
@@ -617,6 +669,15 @@ func (a *App) failure(w http.ResponseWriter, r *http.Request, e error) {
 		switch pg.Code {
 		case "23505", "23503", "23001":
 			e = problem(409, "conflict", "名称已存在或记录仍被引用")
+		case "23514":
+			switch pg.ConstraintName {
+			case "release_plan_hooks_active_refs":
+				e = problem(409, "conflict", "请先停用引用此记录的晋级 Webhook")
+			case "release_plan_schedules_pending_refs":
+				e = problem(409, "conflict", "请先取消引用此记录的待处理晋级预约")
+			case "release_plan_service_grants_active_refs":
+				e = problem(409, "conflict", "请先撤销引用此记录的服务身份授权")
+			}
 		case "22P02":
 			e = fault.Invalid
 		}
@@ -751,6 +812,68 @@ func Capabilities() map[string]any {
 	features["identity.ldap-login"] = map[string]any{"state": "available", "reason": nil}
 	features["identity.ldap-config"] = map[string]any{"state": "available", "reason": nil}
 	features["automation.snippets"] = map[string]any{"state": "available", "reason": nil}
+	features["projects.manage"] = map[string]any{"state": "available", "scope": "project-collaboration-v1", "reason": nil}
+	features["agents.probe-binding"] = map[string]any{"state": "available", "scope": "explicit-host-binding-v1", "reason": nil}
+	features["projects.configure"] = map[string]any{"state": "available", "scope": "components-environments-unit-definitions-v1", "reason": nil}
+	features["projects.deploy"] = map[string]any{"state": "not_implemented", "reason": "通用部署接口未实现。请查看发布计划中具体执行器的能力。"}
+	features["projects.targets"] = map[string]any{"state": "available", "scope": "asset-bindings-inventory-checks-v1", "reason": nil}
+	features["projects.members"] = map[string]any{"state": "available", "scope": "owner-maintainer-viewer-v1", "reason": nil}
+	features["projects.environment-policy"] = map[string]any{"state": "available", "scope": "environment-actions-v1", "reason": nil}
+	features["projects.reviews"] = map[string]any{"state": "available", "scope": "plan-digest-independent-review-v1", "reason": nil}
+	features["projects.ssh-preflight"] = map[string]any{"state":"available","scope":"linux-ssh-preflight-v1","reason":nil}
+	features["projects.compose-deploy"] = map[string]any{"state": "available", "scope": "linux-agent-pinned-compose-v1", "reason": nil}
+	features["projects.files-deploy"] = map[string]any{"state": "available", "scope": "linux-private-directory-agent-v1", "reason": nil}
+	features["projects.systemd-deploy"] = map[string]any{"state": "available", "scope": "owned-linux-service-health-rollback-v1", "reason": nil}
+	features["projects.windows-plan-compatibility"] = map[string]any{"state": "available", "scope": "windows-plan-compatibility-v1", "reason": nil}
+	features["projects.host-preparations"] = map[string]any{"state":"available","scope":"locally-approved-host-components-v1","reason":nil}
+	features["projects.windows-service-runs"] = map[string]any{"state": "available", "scope": "windows-service-runs-v1", "reason": nil}
+	features["projects.service-logs"] = map[string]any{"state": "available", "scope": "current-systemd-invocation-redacted-v1", "reason": nil}
+	features["projects.service-preflight"] = map[string]any{"state": "available", "scope": "systemd-target-prerequisites-v1", "reason": nil}
+	features["projects.service-data-directory"] = map[string]any{"state": "available", "scope": "owned-systemd-state-directory-v1", "reason": nil}
+	features["projects.release-notifications"] = map[string]any{"state": "available", "scope": "files-systemd-terminal-outbox-v1", "reason": nil}
+	features["projects.service-retention"] = map[string]any{"state": "available", "scope": "owned-systemd-version-retirement-v1", "reason": nil}
+	features["projects.service-operation-recovery"] = map[string]any{"state": "available", "scope": "expired-systemd-operation-resolution-v1", "reason": nil}
+	features["projects.service-operations"] = map[string]any{"state": "available", "scope": "current-systemd-start-stop-restart-v1", "reason": nil}
+	features["projects.service-runtime"] = map[string]any{"state": "available", "scope": "current-systemd-runtime-v1", "reason": nil}
+	features["projects.sources"] = map[string]any{"state": "available", "scope": "fixed-github-actions-jenkins-artifact-import-v1", "reason": nil}
+	features["projects.builds"] = map[string]any{"state": "available", "scope": "manual-jenkins-correlated-build-v1", "reason": nil}
+	features["projects.github-builds"] = map[string]any{"state": "available", "scope": "immutable-workflow-pinned-commit-v1", "reason": nil}
+	features["projects.reviewed-templates"] = map[string]any{"state": "available", "scope": "pinned-runtime-config-v1", "reason": nil}
+	features["projects.file-rollback"] = map[string]any{"state": "available", "scope": "previous-artifact-fresh-plan-v1", "reason": nil}
+	features["projects.file-activation-recovery"] = map[string]any{"state": "available", "scope": "verify-applied-payload-complete-journal-v1", "reason": nil}
+	features["projects.runtime-templates"] = map[string]any{"state": "available", "scope": "reviewed-configuration-preview-v1", "reason": nil}
+	features["projects.ai-drafts"] = map[string]any{"state": "available", "scope": "consented-unit-metadata-advisory-v1", "reason": nil}
+	features["projects.variables"] = map[string]any{"state": "available", "scope": "environment-variables-pinned-secrets-v1", "reason": nil}
+	features["projects.runtime"] = map[string]any{"state": "available", "scope": "process-health-definitions-v1", "reason": nil}
+	features["projects.artifacts"] = map[string]any{"state": "available", "scope": "zip-uploads-v1", "reason": nil}
+	features["projects.artifact-selection"] = map[string]any{"state": "available", "scope": "unit-pinned-artifact-v1", "reason": nil}
+	features["projects.artifact-inspection"] = map[string]any{"state": "available", "scope": "pe-elf-headers-v1", "reason": nil}
+	features["projects.artifact-retention"] = map[string]any{"state": "available", "scope": "project-platform-retention-v1", "reason": nil}
+	features["projects.iis-deploy"] = map[string]any{"state": "available", "scope": "registered-iis-agent-v1", "reason": nil}
+	features["projects.versions"] = map[string]any{"state": "available", "scope": "immutable-artifact-set-v1", "reason": nil}
+	features["projects.plan-promotion"] = map[string]any{"state": "available", "scope": "verified-release-to-production-draft-v1", "reason": nil}
+	features["projects.plan-webhooks"] = map[string]any{"state": "available", "scope": "unit-bound-plan-draft-v1", "reason": nil}
+	features["projects.plan-schedules"] = map[string]any{"state": "available", "scope": "scheduled-promotion-draft-v1", "reason": nil}
+	features["projects.plan-service-grants"] = map[string]any{"state": "available", "scope": "oauth-client-promotion-draft-v1", "reason": nil}
+	features["projects.rollouts"] = map[string]any{"state": "available", "scope": "reviewed-plan-batches-v1", "reason": nil}
+	features["projects.windows-installers"] = map[string]any{"state": "available", "scope": "local-reviewed-installer-v1", "reason": nil}
+	features["projects.desktop-session"] = map[string]any{"state": "available", "scope": "user-signed-process-observation-v1", "reason": nil}
+	features["projects.desktop-batches"] = map[string]any{"state": "available", "scope": "receipt-gated-desktop-groups-v1", "reason": nil}
+	features["projects.traffic-release"] = map[string]any{"state": "available", "scope": "two-upstream-http-metric-gates-v1", "reason": nil}
+	features["projects.windows-containers"] = map[string]any{"state": "available", "scope": "authorized-windows-container-units-v1", "reason": nil}
+	features["projects.kubernetes"] = map[string]any{"state": "available", "scope": "namespace-deployment-image-v1", "reason": nil}
+	features["projects.ai-repair"] = map[string]any{"state": "available", "scope": "plan-run-one-shot-remediation-v1", "reason": nil}
+	features["projects.task-archives"] = map[string]any{"state": "available", "scope": "pinned-task-results-v1", "reason": nil}
+	features["projects.iis-proxy"] = map[string]any{"state": "available", "scope": "registered-loopback-arr-v1", "reason": nil}
+	features["projects.recovery"] = map[string]any{"state": "available", "scope": "bounded-agent-readback-v1", "reason": nil}
+	features["projects.task-results"] = map[string]any{"state": "available", "scope": "task-exit-and-required-files-v1", "reason": nil}
+	features["projects.task-schedules"] = map[string]any{"state": "available", "scope": "task-schedule-config-and-preview-v1", "reason": nil}
+	features["projects.local-task-export"] = map[string]any{"state": "available", "scope": "linux-windows-local-task-definition-v1", "reason": nil}
+	features["projects.plans"] = map[string]any{"state": "available", "scope": "single-unit-snapshot-v1", "reason": nil}
+	features["projects.preflight"] = map[string]any{"state": "available", "scope": "control-plane-v1", "reason": nil}
+	features["projects.probes"] = map[string]any{"state": "available", "scope": "readonly-host-probe-v1", "reason": nil}
+	features["projects.probe-reconciliation"] = map[string]any{"state": "available", "scope": "readonly-reservation-release-v1", "reason": nil}
+	features["projects.probe-events"] = map[string]any{"state": "available", "scope": "readonly-state-events-v1", "reason": nil}
 	features["automation.jobs"] = map[string]any{"state": "available", "reason": nil}
 	for _, key := range []string{"automation.execute", "notification.send", "files.write"} {
 		features[key] = map[string]any{"state": "available", "reason": nil}

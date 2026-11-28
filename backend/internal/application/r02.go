@@ -15,6 +15,9 @@ import (
 )
 
 func (a *App) allowed(ctx context.Context, u *identity.User, action string) error {
+	if a.config.ProjectReleaseDisabled && action == "project.manage" {
+		return fault.Denied
+	}
 	actions, e := a.authz.Actions(ctx, u.ID, u.Type)
 	if e != nil {
 		return e

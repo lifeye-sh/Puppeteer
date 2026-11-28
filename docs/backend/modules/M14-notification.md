@@ -38,6 +38,7 @@
 - Recipients.Resolve
 - Delivery.Send
 - Template.Render
+- Notification.EnqueueProjectRelease (transactional terminal-state outbox; current recipient authorization before delivery)
 
 这些是待实现的端口草案，不是已完成的 Go API。请求类型、错误、幂等键和授权前置条件必须在编码前补齐。
 

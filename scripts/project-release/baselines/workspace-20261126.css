@@ -1,0 +1,13 @@
+/* Compatibility utilities found in the published November 26 stylesheet.
+   This historical input is only used by rebuild-workspace-baseline.py. */
+@source inline("antialiased backdrop-blur backdrop-filter backdrop-grayscale backdrop-invert backdrop-sepia bg-repeat");
+@source inline("block! border-be border-bs border-e border-s border-x capitalize contents! diagonal-fractions");
+@source inline("divide-x divide-x-reverse divide-y divide-y-reverse drop-shadow ease-in end-1 filter! fixed!");
+@source inline("flex-shrink flow-root hidden! inline-grid inline-table inset-ring invert isolation-auto italic!");
+@source inline("line-through lining-nums list-item m-6 mask-no-clip mask-repeat no-underline normal-case normal-nums");
+@source inline("not-italic not-sr-only oldstyle-nums ordinal overline proportional-nums ring-inset rounded-b rounded-bl");
+@source inline("rounded-br rounded-e rounded-ee rounded-es rounded-l rounded-r rounded-s rounded-se rounded-ss rounded-t");
+@source inline("rounded-tl rounded-tr scale-3d select-all self-start shrink size-5 slashed-zero space-x-reverse");
+@source inline("space-y-reverse sr-only stacked-fractions subpixel-antialiased table-caption table-cell table-column");
+@source inline("table-column-group table-footer-group table-header-group table-row table-row-group text-clip text-ellipsis");
+@source inline("text-input text-justify text-wrap touch-pinch-zoom transform! translate-none underline! visible! zoom-in zoom-out");

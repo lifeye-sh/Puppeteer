@@ -173,7 +173,22 @@ func (a *App) sessionWS(w http.ResponseWriter, r *http.Request) error {
 		a.liveMu.Unlock()
 	}()
 	// Closing the socket wakes blocked I/O even when authorization/database refresh fails.
-	go func() { <-ctx.Done(); _ = ws.Close() }()
+	socketDone := make(chan struct{})
+	go func() {
+		defer close(socketDone)
+		<-ctx.Done()
+		if v.Protocol == "rdp" {
+			// stop() also synchronizes with any concurrent end reason. Plain
+			// context cancellation or an unclassified failure is terminal.
+			l.stop("client_disconnected")
+			code := websocket.CloseNormalClosure
+			if rdpRetryable(l.reason) {
+				code = websocket.CloseTryAgainLater
+			}
+			_ = ws.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(code, l.reason), time.Now().Add(250*time.Millisecond))
+		}
+		_ = ws.Close()
+	}()
 	leaseDone := make(chan struct{})
 	go func() {
 		defer close(leaseDone)
@@ -202,7 +217,7 @@ func (a *App) sessionWS(w http.ResponseWriter, r *http.Request) error {
 			}
 		}
 	}()
-	defer func() { cancel(); <-leaseDone }()
+	defer func() { cancel(); <-socketDone; <-leaseDone }()
 	asset, e := a.checkLive(ctx, v, token(r))
 	if e != nil {
 		l.stop("authorization_lost")

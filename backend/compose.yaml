@@ -51,6 +51,7 @@ services:
       NT_ENV: development
       NT_MFA_KEY: ${NT_MFA_KEY:?Run scripts/start-backend.ps1 to create the local MFA key}
       NT_VAULT_KEY: ${NT_VAULT_KEY:?Run scripts/start-backend.ps1 to create the local vault key}
+      NT_PROJECT_RELEASE_DISABLED: ${NT_PROJECT_RELEASE_DISABLED:-false}
       NT_ALLOWED_ORIGINS: ${NT_ALLOWED_ORIGINS:-http://backend.localhost:5174}
       NT_PASSKEY_RP_ID: ${NT_PASSKEY_RP_ID:-}
       NT_PASSKEY_ORIGINS: ${NT_PASSKEY_ORIGINS:-}

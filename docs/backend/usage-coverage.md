@@ -1,36 +1,36 @@
-# 官方使用文档覆盖矩阵
+# 项目需求覆盖矩阵
 
-这是阅读与规划覆盖，不是功能实现状态。正文和图示已核对，嵌入视频缺口见[核对说明](usage-docs-review.md)。来源元数据见[JSON](usage-docs-sources.json)，每个页面至少对应一项有主责模块的开发需求。
+这是 Puppeteer 项目需求的规划覆盖，不是功能实现状态。主题索引见 usage-docs-sources.json，实际交付以代码和验收记录为准。
 
 | 页面 | 范围 | 图示引用 | 对应需求及主责模块 |
 |---|---|---|---|
 | [浏览器访问工作区](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U02 / M03、U12 / M06 |
 | [安全网关配置文件](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U07 / M05、U08 / M05、U33 / M15 |
-| [安全网关](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 2 | U07 / M05、U09 / M05 |
-| [资产管理总览](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 2 | U02 / M03、U03 / M03、U04 / M03、U09 / M05 |
+| [安全网关](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U07 / M05、U09 / M05 |
+| [资产管理总览](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U02 / M03、U03 / M03、U04 / M03、U09 / M05 |
 | [日志审计](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U15 / M08、U16 / M08 |
 | [资源授权与访问策略](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U05 / M02、U32 / M18 |
 | [系统备份与恢复](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U28 / M16、U29 / M16 |
 | [命令行工具参考](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U24 / M01、U25 / M01、U27 / M13、U30 / M18、U32 / M18 |
-| [授权凭证](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 1 | U06 / M04 |
-| [数据库审计](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 8 | U21 / M01、U22 / M10、U23 / M11、U36 / M14 |
+| [授权凭证](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U06 / M04 |
+| [数据库审计](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U21 / M01、U22 / M10、U23 / M11、U36 / M14 |
 | [RDP/VNC 错误码说明](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U33 / M15 |
-| [文件管理](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 1 | U05 / M02、U14 / M07、U32 / M18 |
-| [绑定授权许可](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 2 | U32 / M18 |
-| [mTLS 双向认证](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 10 | U27 / M13 |
-| [OIDC 单点登录完整配置 — 用 Puppeteer 作 IdP 对接 Proxmox VE](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 3 | U26 / M01 |
+| [文件管理](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U05 / M02、U14 / M07、U32 / M18 |
+| [绑定授权许可](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U32 / M18 |
+| [mTLS 双向认证](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U27 / M13 |
+| [OIDC 单点登录完整配置 — 用 Puppeteer 作 IdP 对接 Proxmox VE](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U26 / M01 |
 | [OTP 一次性密码](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U24 / M01 |
-| [通行密钥](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 2 | U25 / M01 |
+| [通行密钥](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U25 / M01 |
 | [RDP 代理服务器](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U11 / M06、U12 / M06、U13 / M06 |
-| [Windows / RDP 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 5 | U03 / M03、U12 / M06、U14 / M07 |
-| [快速开始](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 3 | U01 / M18、U33 / M15 |
-| [SSH 网关](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 1 | U09 / M05 |
-| [SSH 代理服务器](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 6 | U04 / M03、U10 / M06 |
-| [SSH 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 3 | U03 / M03、U14 / M07、U33 / M15、U34 / M12、U35 / M17 |
+| [Windows / RDP 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U03 / M03、U12 / M06、U14 / M07 |
+| [快速开始](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U01 / M18、U33 / M15 |
+| [SSH 网关](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U09 / M05 |
+| [SSH 代理服务器](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U04 / M03、U10 / M06 |
+| [SSH 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U03 / M03、U14 / M07、U33 / M15、U34 / M12、U35 / M17 |
 | [系统属性配置参考](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U10 / M06、U16 / M08、U20 / M18、U22 / M10、U25 / M01、U26 / M01、U31 / M18、U35 / M17、U36 / M14 |
-| [使用 Termark 接入 Puppeteer 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 3 | U13 / M06 |
+| [使用 Termark 接入 Puppeteer 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U13 / M06 |
 | [VNC 与 Telnet 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U03 / M03、U12 / M06 |
-| [Web 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 6 | U17 / M09、U18 / M09、U19 / M09、U20 / M18、U27 / M13 |
+| [Web 资产](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 使用文档 | 0 | U17 / M09、U18 / M09、U19 / M09、U20 / M18、U27 / M13 |
 | [RDP 连不上/黑屏/凭证失效？Windows 远程桌面 5 步排查](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 关联资料 | 0 | U33 / M15 |
 | [SSH 里的“认证私钥”到底是什么，它认证的是谁？](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 关联资料 | 0 | U10 / M06 |
 | [从 PostgreSQL 16 迁移到 PostgreSQL 18](https://github.com/lifeye-sh/Puppeteer/blob/main/docs/backend/usage-requirements.json) | 关联资料 | 0 | U29 / M16 |

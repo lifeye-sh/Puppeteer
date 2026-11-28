@@ -1,0 +1,1 @@
+require('node:http').createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404,{'Content-Type':'application/json'});res.end(JSON.stringify({runtime:'nodejs',version:'v1',scope:'container-sample'}));}).listen(8080,'0.0.0.0');

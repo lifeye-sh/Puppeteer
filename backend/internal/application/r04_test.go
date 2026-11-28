@@ -30,7 +30,7 @@ func sshTarget(t *testing.T) (string, int, ssh.Signer) {
 func sshTargetRoot(t *testing.T, root string) (string, int, ssh.Signer) {
 	return sshTargetOptions(t, root, nil)
 }
-func sshTargetOptions(t *testing.T, root string, forward func(ssh.NewChannel)) (string, int, ssh.Signer) {
+func sshTargetOptions(t *testing.T, root string, forward func(ssh.NewChannel), execHandler ...func(string, ssh.Channel) uint32) (string, int, ssh.Signer) {
 	t.Helper()
 	_, key, _ := ed25519.GenerateKey(rand.Reader)
 	signer, _ := ssh.NewSignerFromKey(key)
@@ -131,6 +131,11 @@ func sshTargetOptions(t *testing.T, root string, forward func(ssh.NewChannel)) (
 								var command struct{ Command string }
 								_ = ssh.Unmarshal(req.Payload, &command)
 								_ = req.Reply(true, nil)
+								if len(execHandler) != 0 {
+									status := execHandler[0](command.Command, ch)
+									_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{status}))
+									return
+								}
 								_, _ = fmt.Fprintf(ch, "EXEC RESULT %s\r\n", command.Command)
 								_, _ = ch.SendRequest("exit-status", false, ssh.Marshal(struct{ Status uint32 }{7}))
 								return

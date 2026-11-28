@@ -31,8 +31,7 @@ func (q Quality) Apply(values map[string]string) {
 	}
 }
 
-// ClampSize preserves aspect ratio and aligns dimensions for RDP. InputAllowed
-// must be checked first. The browser uses the same rule to avoid resize loops.
+// ClampSize preserves aspect ratio and aligns positive dimensions for RDP.
 func (q Quality) ClampSize(width, height int) (int, int) {
 	scale := min(1.0, float64(q.Width)/float64(width), float64(q.Height)/float64(height))
 	return max(4, int(float64(width)*scale)/4*4), max(2, int(float64(height)*scale)/2*2)

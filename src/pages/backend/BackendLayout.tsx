@@ -31,7 +31,7 @@ function ManagementShell({children}:{children:ReactNode}) {
     const [error,setError]=useState('');const [leaving,setLeaving]=useState(false);
     const groups=visibleNavigation(account.actions??[],capabilities.features,account.type);
     const current=navigationLocation(pathname,groups);
-    const groupIcons:Record<string,ReactNode>={workspace:<Monitor size={16}/>,resources:<FolderClosed size={16}/>,connectivity:<SquareTerminal size={16}/>,access:<ShieldCheck size={16}/>,audit:<ScrollText size={16}/>,identity:<Users size={16}/>,operations:<Settings size={16}/>,configuration:<Settings size={16}/>};
+    const groupIcons:Record<string,ReactNode>={workspace:<Monitor size={16}/>,projects:<FolderClosed size={16}/>,resources:<FolderClosed size={16}/>,connectivity:<SquareTerminal size={16}/>,access:<ShieldCheck size={16}/>,audit:<ScrollText size={16}/>,identity:<Users size={16}/>,operations:<Settings size={16}/>,configuration:<Settings size={16}/>};
     const items=[{key:'/',label:<Link to="/">数据概览</Link>,icon:<CircleGauge size={16}/>},...groups.map(group=>({key:group.key,label:group.label,icon:groupIcons[group.key],children:group.pages.map(page=>({key:page.path,label:<Link to={page.path}>{page.label}</Link>}))}))];
     const currentGroup=current?.group.key;
     const [openKeys,setOpenKeys]=useState<string[]>(!collapsed&&currentGroup?[currentGroup]:[]);

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/tls"
@@ -11,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -71,6 +73,16 @@ func TestTLSClientCertificateAndHeaderBinding(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != 204 {
 		t.Fatal(res.StatusCode)
+	}
+	client.CloseIdleConnections()
+	// Rotation must use the same client certificate and custom CA as enrollment.
+	cfg.DeviceKey = strings.Repeat("a", 64)
+	configPath := filepath.Join(configTestDir(t), "agent.json")
+	if e = SaveConfig(configPath, cfg); e != nil {
+		t.Fatal(e)
+	}
+	if e = Rotate(context.Background(), configPath, &cfg); e != nil {
+		t.Fatal(e)
 	}
 	cfg.CAFile = ""
 	client, e = cfg.Client()

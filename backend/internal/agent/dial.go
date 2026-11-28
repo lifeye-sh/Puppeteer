@@ -6,11 +6,11 @@ import (
 	"github.com/hashicorp/yamux"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"puppeteer/backend/internal/agentupdate"
 	"puppeteer/backend/internal/modules/connectivity"
 	"puppeteer/backend/internal/modules/connectivity/agentwire"
-	"os"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -117,7 +117,7 @@ func (l *leases) claim(ctx context.Context, d agentwire.Dial, cancel context.Can
 		}
 	}
 }
-func serveDial(parent context.Context, stream *yamux.Stream, epoch int64, scope connectivity.NetworkScope, l *leases) {
+func serveDial(parent context.Context, stream *yamux.Stream, epoch int64, scope connectivity.NetworkScope, l *leases, initial ...[]byte) {
 	defer stream.Close()
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
@@ -125,7 +125,13 @@ func serveDial(parent context.Context, stream *yamux.Stream, epoch int64, scope 
 	defer stop()
 	_ = stream.SetDeadline(time.Now().Add(10 * time.Second))
 	var d agentwire.Dial
-	if agentwire.ReadJSON(stream, &d) != nil || d.V != 1 || d.Type != "dial" || d.Epoch != epoch || len(d.RequestID) > 128 {
+	var decodeErr error
+	if len(initial) == 1 {
+		decodeErr = json.Unmarshal(initial[0], &d)
+	} else {
+		decodeErr = agentwire.ReadJSON(stream, &d)
+	}
+	if decodeErr != nil || d.V != 1 || d.Type != "dial" || d.Epoch != epoch || len(d.RequestID) > 128 {
 		return
 	}
 	deadline := time.UnixMilli(d.Deadline)
@@ -179,6 +185,7 @@ func controlLoop(ctx context.Context, mux *yamux.Session, control *yamux.Stream,
 	go l.watch(ctx)
 	slots := make(chan struct{}, 64)
 	var draining atomic.Bool
+	probes := &probeAttempts{seen: map[string]time.Time{}}
 	go func() {
 		for {
 			stream, e := mux.AcceptStream()
@@ -191,7 +198,7 @@ func controlLoop(ctx context.Context, mux *yamux.Session, control *yamux.Stream,
 			}
 			select {
 			case slots <- struct{}{}:
-				go func() { defer func() { <-slots }(); serveDial(ctx, stream, epoch, scope, l) }()
+				go func() { defer func() { <-slots }(); serveAgentStream(ctx, stream, epoch, scope, l, config, probes) }()
 			default:
 				stream.Close()
 			}

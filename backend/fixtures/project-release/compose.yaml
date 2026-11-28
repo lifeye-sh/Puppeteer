@@ -1,0 +1,162 @@
+name: nt-pdr-phase1-lab
+
+x-fixture: &fixture
+  image: python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+  user: "10001:10001"
+  command: [python, -B, /fixtures/server.py]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 64
+  mem_limit: 128m
+  cpus: 0.5
+  secrets: [lab-token]
+  networks: [lab]
+  depends_on:
+    init-state: {condition: service_completed_successfully}
+  healthcheck:
+    test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health',timeout=2).read()"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+services:
+  init-state:
+    image: python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+    user: "0:0"
+    command: [python, -c, "import os; [os.chown('/'+p,10001,10001) for p in ['windows','linux','github','jenkins']]"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN]
+    security_opt: [no-new-privileges:true]
+    volumes: [windows-state:/windows, linux-state:/linux, github-state:/github, jenkins-state:/jenkins]
+
+  windows:
+    <<: *fixture
+    environment: {PDR_ROLE: windows}
+    volumes: [./server.py:/fixtures/server.py:ro, windows-state:/state]
+  linux:
+    <<: *fixture
+    environment: {PDR_ROLE: linux}
+    volumes: [./server.py:/fixtures/server.py:ro, linux-state:/state]
+  github:
+    <<: *fixture
+    environment: {PDR_ROLE: github}
+    volumes: [./server.py:/fixtures/server.py:ro, github-state:/state]
+  jenkins:
+    <<: *fixture
+    environment: {PDR_ROLE: jenkins}
+    volumes: [./server.py:/fixtures/server.py:ro, jenkins-state:/state]
+
+  jenkins-real:
+    image: jenkins/jenkins:lts-jdk21@sha256:74401de6a6f92e1afe1b02d1c8e3d0c33f263bfb5275dd8813f9150355f2367b
+    environment:
+      JAVA_OPTS: -Xms128m -Xmx512m -Djenkins.install.runSetupWizard=false -Dhudson.model.UpdateCenter.never=true
+    networks: [lab]
+    secrets: [lab-token]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    mem_limit: 1g
+    cpus: 1.5
+    volumes: [jenkins-home:/var/jenkins_home, ./jenkins-init.groovy:/var/jenkins_home/init.groovy.d/pdr.groovy:ro]
+    depends_on:
+      github: {condition: service_healthy}
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS http://127.0.0.1:8080/login >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  python-app:
+    image: python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+    command: [python, -B, /sample/python_app.py]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 32
+    networks: [lab]
+    volumes: [./samples:/sample:ro]
+  node-app:
+    image: node:20-alpine@sha256:fb4cd12c85ee03686f6af5362a0b0d56d50c58a04632e6c0fb8363f609372293
+    command: [node, /sample/node_app.cjs]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 32
+    networks: [lab]
+    volumes: [./samples:/sample:ro]
+  go-app:
+    image: python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+    command: [/sample-bin/sample-go]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    pids_limit: 32
+    networks: [lab]
+    volumes: ["${PDR_LAB_ROOT:?Run the lab launcher}/bin:/sample-bin:ro"]
+
+  postgres:
+    image: postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
+    environment:
+      POSTGRES_USER: pdr_lab
+      POSTGRES_DB: pdr_lab
+      POSTGRES_PASSWORD_FILE: /run/secrets/lab-token
+    command: [postgres, -c, shared_buffers=32MB, -c, max_connections=40]
+    secrets: [lab-token]
+    networks: [lab]
+    volumes: [postgres-data:/var/lib/postgresql]
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U pdr_lab -d pdr_lab]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  gateway:
+    image: python:3.11-slim@sha256:07d4824036af339fa1b6ef769cc99d9c10a141769538b52b3b597c84f7a7b535
+    command: [python, -B, /fixtures/gateway.py]
+    user: "10001:10001"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    cpus: 0.5
+    networks: [lab, host-access]
+    volumes: [./gateway.py:/fixtures/gateway.py:ro]
+    ports: ["127.0.0.1::8080", "127.0.0.1::8081", "127.0.0.1::8082", "127.0.0.1::8083", "127.0.0.1::8084", "127.0.0.1::8085", "127.0.0.1::8086", "127.0.0.1::8087", "127.0.0.1::5432"]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000',timeout=2).read()"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  verify:
+    <<: *fixture
+    profiles: [test]
+    command: [python, -B, /fixtures/smoke.py]
+    volumes: [./smoke.py:/fixtures/smoke.py:ro]
+
+networks:
+  host-access: {}
+  lab:
+    internal: true
+volumes:
+  windows-state:
+  linux-state:
+  github-state:
+  jenkins-state:
+  jenkins-home:
+  postgres-data:
+secrets:
+  lab-token:
+    file: "${PDR_LAB_ROOT:?Run the lab launcher}/lab-token"

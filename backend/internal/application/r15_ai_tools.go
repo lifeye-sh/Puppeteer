@@ -63,6 +63,10 @@ func (a *App) aiUseCase(r *http.Request, path, method string, payload any, sessi
 	return out.body.String(), nil
 }
 func (a *App) aiToolScope(r *http.Request, c ai.Conversation, name string) (asset resource.Asset, av, cv, policy, access int64, err error) {
+	if c.ContextType == "project-unit" {
+		err = fault.Denied
+		return
+	}
 	u, e := a.authenticated(r)
 	if e != nil {
 		err = e

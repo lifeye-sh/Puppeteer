@@ -19,3 +19,8 @@ __pycache__/
 *.pyc
 output/playwright/
 .playwright-cli/
+
+# Machine-local builds, deployment backups, credentials and verification output
+/.local/
+/backend/nt-agent.exe
+/backend/nt-app-runner.exe

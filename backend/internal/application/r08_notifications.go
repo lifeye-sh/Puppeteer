@@ -189,14 +189,17 @@ func (a *App) routesR08Notifications(h func(string, func(http.ResponseWriter, *h
 }
 
 func (a *App) notificationEligible(ctx context.Context, delivery, user string) (bool, error) {
-	var request, actor, mode, databaseOrder, systemEvent, eventType string
+	var request, actor, mode, databaseOrder, systemEvent, eventType, fileRun, serviceRun, windowsRun string
 	var enabled bool
-	e := a.db.Row(ctx, `SELECT coalesce(e.request_id::text,''),e.actor_id::text,r.recipient_mode,r.enabled,coalesce(e.database_order_id::text,''),coalesce(e.system_event_id::text,''),e.event_type FROM notification_deliveries d JOIN notification_events e ON e.id=d.event_id JOIN notification_rules r ON r.id=d.rule_id WHERE d.id=$1`, delivery).Scan(&request, &actor, &mode, &enabled, &databaseOrder, &systemEvent, &eventType)
+	e := a.db.Row(ctx, `SELECT coalesce(e.request_id::text,''),e.actor_id::text,r.recipient_mode,r.enabled,coalesce(e.database_order_id::text,''),coalesce(e.system_event_id::text,''),e.event_type,coalesce(e.project_file_run_id::text,''),coalesce(e.project_service_run_id::text,''),coalesce(e.project_windows_run_id::text,'') FROM notification_deliveries d JOIN notification_events e ON e.id=d.event_id JOIN notification_rules r ON r.id=d.rule_id WHERE d.id=$1`, delivery).Scan(&request, &actor, &mode, &enabled, &databaseOrder, &systemEvent, &eventType, &fileRun, &serviceRun, &windowsRun)
 	if e != nil {
 		return false, e
 	}
 	if !enabled {
 		return false, nil
+	}
+	if fileRun != "" || serviceRun != "" || windowsRun != "" {
+		return a.projectNotificationEligible(ctx, delivery, user, fileRun, serviceRun, windowsRun)
 	}
 	if eventType == "system.upgrade.prepared" || eventType == "system.upgrade.succeeded" || eventType == "system.upgrade.failed" {
 		subject, e := a.identity.Subject(ctx, user)

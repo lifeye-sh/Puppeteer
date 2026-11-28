@@ -7,7 +7,7 @@ func (a *App) protocolCapabilities() map[string]map[string]bool {
 	return map[string]map[string]bool{
 		"ssh":    {"connect": true, "recording": true, "observe": true, "share": true, "files": true, "clipboard": false, "resize": true},
 		"telnet": {"connect": true, "recording": true, "observe": true, "share": true, "files": false, "clipboard": false, "resize": false},
-		"rdp":    {"connect": graph, "recording": graph, "observe": graph, "share": graph, "files": graph && a.config.RDPDriveEnabled, "clipboard": graph, "resize": graph},
+		"rdp":    {"connect": graph, "recording": graph, "observe": graph, "share": graph, "files": graph && a.config.RDPDriveEnabled, "clipboard": graph, "resize": false},
 		"vnc":    {"connect": graph, "recording": graph, "observe": graph, "share": graph, "files": false, "clipboard": false, "resize": false},
 	}
 }

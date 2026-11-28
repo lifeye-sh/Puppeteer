@@ -23,11 +23,11 @@ export function AIContextChooser({scope,onChange,locked,disabled,digest,onConfir
  const preview=useQuery({queryKey:['ai-context-preview',contextType,contextId],enabled:!!contextType&&valid,queryFn:()=>requests.get<{snapshot:string;digest:string}>('/ai/context?type='+contextType+'&targetId='+encodeURIComponent(contextId),opts),retry:false});
  useEffect(()=>{onConfirm('')},[contextType,contextId,preview.data?.digest,onConfirm]);
  useEffect(()=>{if(disabled&&details.current)details.current.open=false},[disabled]);
- const snapshot=preview.data?JSON.parse(preview.data.snapshot) as {asset?:Record<string,string|number>;session?:Record<string,string|null>}:{};
- const labels:Record<string,string>={name:'资产名称',host:'主机地址',port:'端口',protocol:'协议',state:'会话状态',createdAt:'创建时间',connectedAt:'连接时间',closedAt:'结束时间'};
- const fields=Object.entries({...snapshot.asset,...snapshot.session});
+ const snapshot=preview.data?JSON.parse(preview.data.snapshot) as {asset?:Record<string,string|number>;session?:Record<string,string|null>;unit?:Record<string,string|number>}:{};
+ const labels:Record<string,string>={name:'资产名称',host:'主机地址',port:'端口',protocol:'协议',state:'会话状态',createdAt:'创建时间',connectedAt:'连接时间',closedAt:'结束时间',targetOS:'目标系统',targetArch:'CPU 架构',mode:'部署方式',runtime:'技术栈',applicationKind:'应用类型',environmentTier:'环境级别',projectVersion:'项目配置版本',unitVersion:'部署单元版本',requirements:'环境准备要求'};
+ const fields=Object.entries({...snapshot.asset,...snapshot.session,...snapshot.unit});
  return <div className="nt-ai-context"><Space wrap>
-  <Select aria-label="分析范围" disabled={locked||disabled} style={{width:150}} value={contextType} onChange={contextType=>onChange({contextType,contextId:''})} options={[{value:'',label:'仅文本问答'},{value:'asset',label:'资产只读分析'},{value:'session',label:'会话摘要分析'}]}/>
+  <Select aria-label="分析范围" disabled={locked||disabled} style={{width:150}} value={contextType} onChange={contextType=>onChange({contextType,contextId:''})} options={[{value:'',label:'仅文本问答'},{value:'asset',label:'资产只读分析'},{value:'session',label:'会话摘要分析'},...(contextType==='project-unit'?[{value:'project-unit',label:'项目发布草稿'}]:[])]}/>
   {contextType==='asset'&&!locked&&<AIAssetSelect value={contextId} onChange={contextId=>onChange({...scope,contextId})}/>}
   {contextType==='session'&&!locked&&<Input aria-label="会话 ID" placeholder="输入访问记录中的会话 ID" value={contextId} maxLength={36} onChange={e=>onChange({...scope,contextId:e.target.value.trim()})} style={{width:290,maxWidth:'100%'}}/>}
   {!!contextType&&<Button size="small" disabled={disabled||!valid} onClick={()=>{onConfirm('');void preview.refetch()}}>刷新预览</Button>}

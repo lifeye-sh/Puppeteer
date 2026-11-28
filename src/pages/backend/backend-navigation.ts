@@ -14,6 +14,9 @@ export const navigationGroups:NavigationGroup[] = [
   {path:'/storage',label:'存储空间',feature:'storage.spaces'},
   {path:'/notification-preferences',label:'通知偏好'},
  ]},
+ {key:'projects',label:'项目与发布',pages:[
+  {path:'/projects',label:'我的项目',permission:'project.manage',feature:'projects.manage'},
+ ]},
  {key:'resources',label:'资源管理',pages:[
   {path:'/asset',label:'主机资产',permission:'asset.read'},
   {path:'/database-asset',label:'数据库资产',permission:'database.read',feature:'database.assets'},
@@ -78,7 +81,7 @@ export function visibleNavigation(actions:readonly string[],features:Record<stri
 }
 const aliases:Record<string,string>={'/authorised-database-asset':'/authorised-asset','/authorised-website':'/authorised-asset'};
 export function navigationLocation(pathname:string,groups:NavigationGroup[]) {
- const path=aliases[pathname]??pathname;
+ const path=/^\/projects\/[^/]+$/.test(pathname)?'/projects':aliases[pathname]??pathname;
  for(const group of groups){const page=group.pages.find(p=>p.path===path);if(page)return{group,page};}
  return undefined;
 }

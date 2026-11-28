@@ -8,3 +8,16 @@ Dockerfile text eol=lf
 backend/migrations/*.sql -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
 # Preserve whitespace from the verified upstream source assembly.
 backend/renderer/vendor/guacamole-common-js/** text eol=lf -whitespace
+# The daily Go binaries include source-derived build IDs and embedded files.
+# Keep their release input bytes independent of the host's core.autocrlf value.
+backend/**/*.go -text
+backend/internal/platform/hostupgrade/operations.py -text
+backend/internal/platform/deploytask/rdp-storage.apparmor -text
+backend/internal/platform/deploytask/wal-build/** -text
+backend/internal/platform/projectiis/manager.ps1 -text
+backend/internal/platform/systemupdate/trust.json -text
+# Vite copies public files verbatim into the signed frontend inventory.
+public/** -text
+index.html -text
+# This JSX embeds a multiline SVG path whose original line endings are emitted.
+src/pages/access/BrowserPage.tsx text eol=crlf

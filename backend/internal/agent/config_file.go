@@ -8,57 +8,39 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
 
-// Atomic replacement in the private configuration directory; fsync before acknowledging rotation.
+// SaveConfig publishes a flushed replacement using the platform private-file rules.
 func SaveConfig(path string, c Config) error {
 	raw, e := json.MarshalIndent(c, "", "  ")
 	if e != nil {
 		return e
 	}
-	f, e := os.CreateTemp(filepath.Dir(path), ".agent-config-*")
-	if e != nil {
-		return e
+	if len(raw) > 16*1024 {
+		return errors.New("config exceeds 16 KiB")
 	}
-	tmp := f.Name()
-	defer os.Remove(tmp)
-	if e = f.Chmod(0600); e == nil {
-		_, e = f.Write(raw)
-	}
-	if e == nil {
-		e = f.Sync()
-	}
-	closeErr := f.Close()
-	if e != nil {
-		return e
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	if e = os.Rename(tmp, path); e != nil {
-		return e
-	}
-	d, e := os.Open(filepath.Dir(path))
-	if e != nil {
-		return e
-	}
-	defer d.Close()
-	return d.Sync()
+	return saveConfigFile(path, raw)
 }
+
 func Rotate(ctx context.Context, path string, c *Config) error {
+	client, e := c.Client()
+	if e != nil {
+		return e
+	}
+	defer client.CloseIdleConnections()
 	if c.PendingKey == "" {
 		var b [32]byte
 		if _, e := rand.Read(b[:]); e != nil {
 			return e
 		}
-		c.PendingKey = hex.EncodeToString(b[:])
-		if e := SaveConfig(path, *c); e != nil {
+		next := *c
+		next.PendingKey = hex.EncodeToString(b[:])
+		if e := SaveConfig(path, next); e != nil {
 			return e
 		}
+		*c = next
 	}
 	ctx, done := context.WithTimeout(ctx, 15*time.Second)
 	defer done()
@@ -69,7 +51,7 @@ func Rotate(ctx context.Context, path string, c *Config) error {
 	}
 	DeviceAuth(req.Header, *c)
 	req.Header.Set("Content-Type", "application/json")
-	res, e := HTTPClient().Do(req)
+	res, e := client.Do(req)
 	if e != nil {
 		return errors.New("rotation unavailable; pending key retained")
 	}

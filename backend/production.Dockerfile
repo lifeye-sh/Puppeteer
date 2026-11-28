@@ -6,8 +6,11 @@ COPY . .
 ENV GOMAXPROCS=2
 RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server && \
     CGO_ENABLED=0 go build -trimpath -o /out/nt ./cmd/nt && \
+    CGO_ENABLED=0 go build -trimpath -o /out/nt-release-traffic ./cmd/nt-release-traffic && \
     CGO_ENABLED=0 go build -trimpath -o /out/puppeteer-deployd ./cmd/puppeteer-deployd && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /out/nt-agent-linux-amd64 ./cmd/nt-agent && \
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /out/nt-task-run ./cmd/nt-task-run && \
+    CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o /out/nt-task-run-windows-amd64.exe ./cmd/nt-task-run && \
     CGO_ENABLED=0 go build -trimpath -o /out/nt-agent-release ./cmd/nt-agent-release
 FROM postgres:18-alpine@sha256:10a5c69a83035ab5239f5620d708520e8b28f5aa1f2b20143e6024532edadfb5
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt

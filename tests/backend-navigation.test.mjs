@@ -4,11 +4,11 @@ import {navigationGroups,visibleNavigation,navigationLocation} from '../src/page
 
 const features=Object.fromEntries(navigationGroups.flatMap(g=>g.pages).filter(p=>p.feature).map(p=>[p.feature,{state:'available'}]));
 const actions=[...new Set(navigationGroups.flatMap(g=>g.pages).map(p=>p.permission).filter(Boolean))];
-test('navigation is two levels with unique destinations and eight groups',()=>{
+test('navigation is two levels with unique destinations and nine groups',()=>{
  const all=navigationGroups.flatMap(g=>g.pages);
- assert.equal(navigationGroups.length,8);
+ assert.equal(navigationGroups.length,9);
  assert.equal(new Set(all.map(p=>p.path)).size,all.length);
- assert.equal(new Set(navigationGroups.map(g=>g.key)).size,8);
+ assert.equal(new Set(navigationGroups.map(g=>g.key)).size,9);
  for(const group of navigationGroups)assert.ok(group.pages.length>0&&group.pages.length<=9);
  const visible=visibleNavigation(actions,features,'admin');
  assert.equal(visible.flatMap(g=>g.pages).length,all.length);
@@ -30,6 +30,8 @@ test('active groups, authorization aliases and removed capability routes stay co
  const all=visibleNavigation(actions,features,'admin');
  assert.equal(navigationLocation('/x-asset',all).group.key,'workspace');
  assert.equal(navigationLocation('/asset',all).group.key,'resources');
+ assert.equal(navigationLocation('/projects/10000000-0000-4000-8000-000000000001',all).group.key,'projects');
+ assert.equal(navigationLocation('/projects/10000000-0000-4000-8000-000000000001',visibleNavigation([],{})),undefined);
  assert.equal(navigationLocation('/authorised-database-asset',all).page.path,'/authorised-asset');
  assert.equal(navigationLocation('/identity-settings',all).group.key,'identity');
  assert.equal(navigationLocation('/system-event',all).group.key,'operations');
