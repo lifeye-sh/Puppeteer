@@ -142,29 +142,7 @@ func TestProjectKubernetesMultiClusterRelease(t *testing.T) {
 	}
 	store(clusters)
 	t.Setenv("NT_RELEASE_KUBERNETES_CONFIG", config)
-	var buf bytes.Buffer
-	z := zip.NewWriter(&buf)
-	file, e := z.Create("kubernetes-release.json")
-	if e != nil {
-		t.Fatal(e)
-	}
-	if e = json.NewEncoder(file).Encode(map[string]any{"version": 1, "targets": targets}); e != nil {
-		t.Fatal(e)
-	}
-	if e = z.Close(); e != nil {
-		t.Fatal(e)
-	}
-	sum := sha256.Sum256(buf.Bytes())
-	sha := hex.EncodeToString(sum[:])
-	ar := uploadProjectArtifact(t, srv.URL, base+"/artifacts", owner, projectrelease.ArtifactInput{ComponentID: component, Version: "v1", TargetOS: "linux", TargetArch: "amd64", SHA256: sha}, buf.Bytes())
-	expect(t, ar, 200)
-	artifact := object(t, ar)["id"].(string)
-	expect(t, call(t, srv.URL, "PUT", base+"/units/"+u+"/artifact", projectrelease.UnitArtifactInput{ArtifactID: artifact, SHA256: sha, Version: 3}, owner, origin), 204)
-	v := object(t, call(t, srv.URL, "POST", base+"/versions", projectrelease.ReleaseVersionInput{Name: "v1", Items: []projectrelease.VersionArtifactInput{{ArtifactID: artifact, SHA256: sha}}}, owner, origin))
-	resp := call(t, srv.URL, "POST", base+"/plans", projectrelease.ReleasePlanInput{Name: "multi-cluster", UnitID: u, ReleaseVersionID: v["id"].(string), ManifestSHA256: v["manifestSha256"].(string), UnitVersion: 4, ComponentVersion: 1, EnvironmentVersion: 1}, owner, origin)
-	expect(t, resp, 200)
-	plan := object(t, resp)["id"].(string)
-	path := base + "/plans/" + plan + "/kubernetes"
+	path := createKubeAcceptancePlan(t, srv, owner, base, component, u, targets)
 	post := func(i int, action string, code int) string {
 		t.Helper()
 		r := call(t, srv.URL, "POST", path, kubeAction{AssetID: targets[i].AssetID, Action: action}, owner, origin)
@@ -249,10 +227,36 @@ func TestProjectKubernetesMultiClusterRelease(t *testing.T) {
 	post(1, "rollback", 409)
 	assertState(1, "observe", "superseded")
 	var uid string
-	if e = pool.QueryRow(context.Background(), "SELECT owner_id FROM release_projects WHERE id=$1", project).Scan(&uid); e != nil {
+	if e := pool.QueryRow(context.Background(), "SELECT owner_id FROM release_projects WHERE id=$1", project).Scan(&uid); e != nil {
 		t.Fatal(e)
 	}
 	postID(t, srv, "/api/admin/policies/strategy", authorization.PolicyDocument{Name: "kube revoked", Enabled: true, UserIDs: []string{uid}, Actions: map[string]bool{"connect": false}, Timezone: "UTC", Mode: "blacklist"}, owner)
 	expect(t, call(t, srv.URL, "GET", path, nil, owner, origin), 403)
 	post(0, "observe", 403)
+}
+
+func createKubeAcceptancePlan(t *testing.T, srv *httptest.Server, owner *http.Cookie, base, component, u string, targets []projectkube.Target) string {
+	t.Helper()
+	var buf bytes.Buffer
+	z := zip.NewWriter(&buf)
+	file, e := z.Create("kubernetes-release.json")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = json.NewEncoder(file).Encode(map[string]any{"version": 1, "targets": targets}); e != nil {
+		t.Fatal(e)
+	}
+	if e = z.Close(); e != nil {
+		t.Fatal(e)
+	}
+	sum := sha256.Sum256(buf.Bytes())
+	sha := hex.EncodeToString(sum[:])
+	ar := uploadProjectArtifact(t, srv.URL, base+"/artifacts", owner, projectrelease.ArtifactInput{ComponentID: component, Version: "v1", TargetOS: "linux", TargetArch: "amd64", SHA256: sha}, buf.Bytes())
+	expect(t, ar, 200)
+	artifact := object(t, ar)["id"].(string)
+	expect(t, call(t, srv.URL, "PUT", base+"/units/"+u+"/artifact", projectrelease.UnitArtifactInput{ArtifactID: artifact, SHA256: sha, Version: 3}, owner, origin), 204)
+	v := object(t, call(t, srv.URL, "POST", base+"/versions", projectrelease.ReleaseVersionInput{Name: "v1", Items: []projectrelease.VersionArtifactInput{{ArtifactID: artifact, SHA256: sha}}}, owner, origin))
+	resp := call(t, srv.URL, "POST", base+"/plans", projectrelease.ReleasePlanInput{Name: "multi-cluster", UnitID: u, ReleaseVersionID: v["id"].(string), ManifestSHA256: v["manifestSha256"].(string), UnitVersion: 4, ComponentVersion: 1, EnvironmentVersion: 1}, owner, origin)
+	expect(t, resp, 200)
+	return base + "/plans/" + object(t, resp)["id"].(string) + "/kubernetes"
 }

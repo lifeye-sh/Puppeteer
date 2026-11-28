@@ -1,5 +1,9 @@
 # escape=`
 ARG BASE_IMAGE
 FROM ${BASE_IMAGE}
-HEALTHCHECK --interval=3s --timeout=2s --start-period=5s CMD ["cmd.exe", "/D", "/C", "if exist C:\\fixture-ready (exit /b 0) else (exit /b 1)"]
-CMD ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "[IO.File]::WriteAllText('C:\\fixture-ready','ready'); while ($true) { Start-Sleep -Seconds 60 }"]
+ARG FIXTURE_VERSION=v1
+ENV NT_FIXTURE_VERSION=${FIXTURE_VERSION}
+COPY http-app.ps1 C:/http-app.ps1
+EXPOSE 8080
+HEALTHCHECK --interval=3s --timeout=8s --start-period=5s CMD ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", "C:\\http-app.ps1", "-Check"]
+CMD ["powershell.exe", "-NoProfile", "-NonInteractive", "-File", "C:\\http-app.ps1"]

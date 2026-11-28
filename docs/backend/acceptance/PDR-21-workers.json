@@ -1,0 +1,230 @@
+{
+  "startedAt": "2026-11-28T17:30:22.164410+00:00",
+  "sourceCommit": "382e6909883c3e3532182131abfd86c9ce9d1ef0",
+  "node": "kindest/node:v1.34.0@sha256:7416a61b42b1662ca6ca89f02028ac133a309a2a30ba309614e8ec94d976dc5a",
+  "baseline": {
+    "east": {
+      "at": "2026-11-28T17:34:19.674254+00:00",
+      "deploymentUID": "d054fb88-168e-46d6-9763-4d2f10de4433",
+      "generation": 1,
+      "revision": "1",
+      "podUID": "2e2d57a3-edbe-4d4c-9bc0-8df3c12c1b95",
+      "pod": "web-58c69ffc4d-7f8bh",
+      "worker": "nt-pdr-workers-cec07f166-east-worker",
+      "image": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "imageID": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe\" in 590ms (590ms including waiting). Image size: 2472952 bytes.",
+      "httpBody": "v1"
+    },
+    "west": {
+      "at": "2026-11-28T17:37:37.157843+00:00",
+      "deploymentUID": "51963eea-ef08-4e27-bf08-745753905834",
+      "generation": 1,
+      "revision": "1",
+      "podUID": "16f81bbc-30d9-4454-a97c-5c7929c17141",
+      "pod": "web-64c49c9fc4-fh4sg",
+      "worker": "nt-pdr-workers-cec07f166-west-worker",
+      "image": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "imageID": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe\" in 526ms (526ms including waiting). Image size: 2472952 bytes.",
+      "httpBody": "v1"
+    }
+  },
+  "status": "passed",
+  "runId": "nt-pdr-workers-cec07f166",
+  "networkSubnet": "10.253.241.0/26",
+  "images": {
+    "Old": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+    "New": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310"
+  },
+  "planPath": "/api/projects/904f30e6-5940-47f8-8234-f3ea1fe521a7/plans/7debb782-d52c-4d90-8c1a-c8be8bd81fd6/kubernetes",
+  "partialFailure": [
+    {
+      "assetId": "ffac61f6-a778-4278-8ce4-e2fe1d9272c9",
+      "cluster": "east",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a01f0a5b-bcb9-4bb8-8115-663051ea87e9",
+        "state": "ready",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true
+    },
+    {
+      "assetId": "8d57c0f8-8096-49bc-9553-61f7e8f9d362",
+      "cluster": "west",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a2dadb8f-59be-4b05-957d-f35795cafb92",
+        "state": "prepared",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true,
+      "lastFailure": "denied"
+    }
+  ],
+  "afterFailure": {
+    "east": {
+      "at": "2026-11-28T17:38:14.290127+00:00",
+      "deploymentUID": "d054fb88-168e-46d6-9763-4d2f10de4433",
+      "generation": 2,
+      "revision": "2",
+      "podUID": "1557ac0d-dfe8-48c9-9c99-7ddd9e338f40",
+      "pod": "web-55b947b475-98tsv",
+      "worker": "nt-pdr-workers-cec07f166-east-worker",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "imageID": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310\" in 387ms (387ms including waiting). Image size: 2472953 bytes.",
+      "httpBody": "v2"
+    },
+    "west": {
+      "at": "2026-11-28T17:38:15.683426+00:00",
+      "deploymentUID": "51963eea-ef08-4e27-bf08-745753905834",
+      "generation": 1,
+      "revision": "1",
+      "podUID": "16f81bbc-30d9-4454-a97c-5c7929c17141",
+      "pod": "web-64c49c9fc4-fh4sg",
+      "worker": "nt-pdr-workers-cec07f166-west-worker",
+      "image": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "imageID": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe\" in 526ms (526ms including waiting). Image size: 2472952 bytes.",
+      "httpBody": "v1"
+    }
+  },
+  "retried": [
+    {
+      "assetId": "ffac61f6-a778-4278-8ce4-e2fe1d9272c9",
+      "cluster": "east",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a01f0a5b-bcb9-4bb8-8115-663051ea87e9",
+        "state": "ready",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true
+    },
+    {
+      "assetId": "8d57c0f8-8096-49bc-9553-61f7e8f9d362",
+      "cluster": "west",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a2dadb8f-59be-4b05-957d-f35795cafb92",
+        "state": "ready",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true
+    }
+  ],
+  "afterRetry": {
+    "east": {
+      "at": "2026-11-28T17:38:20.381473+00:00",
+      "deploymentUID": "d054fb88-168e-46d6-9763-4d2f10de4433",
+      "generation": 2,
+      "revision": "2",
+      "podUID": "1557ac0d-dfe8-48c9-9c99-7ddd9e338f40",
+      "pod": "web-55b947b475-98tsv",
+      "worker": "nt-pdr-workers-cec07f166-east-worker",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "imageID": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310\" in 387ms (387ms including waiting). Image size: 2472953 bytes.",
+      "httpBody": "v2"
+    },
+    "west": {
+      "at": "2026-11-28T17:38:22.425654+00:00",
+      "deploymentUID": "51963eea-ef08-4e27-bf08-745753905834",
+      "generation": 2,
+      "revision": "2",
+      "podUID": "94899e58-71a2-4547-876c-609fe59d43bd",
+      "pod": "web-7796f85f89-n9hxw",
+      "worker": "nt-pdr-workers-cec07f166-west-worker",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "imageID": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310\" in 305ms (305ms including waiting). Image size: 2472953 bytes.",
+      "httpBody": "v2"
+    }
+  },
+  "rollbacks": [
+    {
+      "assetId": "ffac61f6-a778-4278-8ce4-e2fe1d9272c9",
+      "cluster": "east",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a01f0a5b-bcb9-4bb8-8115-663051ea87e9",
+        "state": "restored",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true
+    },
+    {
+      "assetId": "8d57c0f8-8096-49bc-9553-61f7e8f9d362",
+      "cluster": "west",
+      "namespace": "nt-acceptance",
+      "deployment": "web",
+      "container": "app",
+      "image": "nt-images.invalid/team/web@sha256:469315df569bd30ce7d3e9cb5691d231c8d74555729e334b2f72c8a8c819f310",
+      "run": {
+        "id": "a2dadb8f-59be-4b05-957d-f35795cafb92",
+        "state": "restored",
+        "previousImage": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe"
+      },
+      "authorized": true
+    }
+  ],
+  "restored": {
+    "east": {
+      "at": "2026-11-28T17:38:29.766621+00:00",
+      "deploymentUID": "d054fb88-168e-46d6-9763-4d2f10de4433",
+      "generation": 3,
+      "revision": "3",
+      "podUID": "b28e0977-0663-4ffd-bc50-5de1c40f0096",
+      "pod": "web-58c69ffc4d-7b97f",
+      "worker": "nt-pdr-workers-cec07f166-east-worker",
+      "image": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "imageID": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe\" in 101ms (101ms including waiting). Image size: 2472952 bytes.",
+      "httpBody": "v1"
+    },
+    "west": {
+      "at": "2026-11-28T17:38:32.020779+00:00",
+      "deploymentUID": "51963eea-ef08-4e27-bf08-745753905834",
+      "generation": 3,
+      "revision": "3",
+      "podUID": "5b9af0cf-a512-4c8b-b5a2-2defa503c222",
+      "pod": "web-64c49c9fc4-wkls6",
+      "worker": "nt-pdr-workers-cec07f166-west-worker",
+      "image": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "imageID": "nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe",
+      "ready": true,
+      "pullEvent": "Successfully pulled image \"nt-images.invalid/team/web@sha256:953a560be503ac87cb9900abfc4b4533efc1765911ed918df662402215e413fe\" in 106ms (106ms including waiting). Image size: 2472952 bytes.",
+      "httpBody": "v1"
+    }
+  },
+  "cleanup": {
+    "containers": 0,
+    "networks": 0,
+    "credentialsRemoved": true
+  },
+  "finishedAt": "2026-11-28T17:39:53.753627+00:00"
+}
