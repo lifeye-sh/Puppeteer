@@ -41,3 +41,5 @@
 ## Windows 原生容器
 
 在专用资产 `work` 的 Windows 11 Pro（构建 26300）启用 Containers 和 Hyper-V 后正常重启，安装独立的本机 Windows 容器引擎。使用微软的 Server Core LTSC 2022（构建 20348.5873）构建两个版本。进程隔离和 Hyper-V 隔离各执行一轮，分别在同一发布端口核对首次发布、升级和回滚，三次 HTTP 200 正文均依序为 `v1`、`v2`、`v1`。[Windows 容器复现步骤](../implementation/windows-containers.md)
+
+两份原始运行记录均已逐字节核对。测试结束后，专用引擎、容器、镜像、测试网络路由和临时文件均已移除，两个测试端口已释放。这台专用机保留 Containers 和 Hyper-V 两项系统功能，供后续复测使用。[现场记录与文件摘要](PDR-20-windows-native.md)
