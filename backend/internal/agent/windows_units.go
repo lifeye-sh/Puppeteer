@@ -63,6 +63,9 @@ func (c Config) validateWindowsServiceUnitsFor(platform string) error {
 // ValidateDeploymentUnits performs configuration-only validation, before any
 // connection or local initialization. Filesystem ACL checks remain mandatory.
 func (c Config) ValidateDeploymentUnits() error {
+	if _, err := c.containerScopes(); err != nil {
+		return err
+	}
 	if err:=c.validateHostPreparations();err!=nil{return err}
 	if err := c.validateFileUnits(); err != nil {
 		return err

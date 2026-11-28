@@ -858,6 +858,11 @@ func Capabilities() map[string]any {
 	features["projects.rollouts"] = map[string]any{"state": "available", "scope": "reviewed-plan-batches-v1", "reason": nil}
 	features["projects.windows-installers"] = map[string]any{"state": "available", "scope": "local-reviewed-installer-v1", "reason": nil}
 	features["projects.desktop-session"] = map[string]any{"state": "available", "scope": "user-signed-process-observation-v1", "reason": nil}
+	features["projects.desktop-batches"] = map[string]any{"state": "available", "scope": "receipt-gated-desktop-groups-v1", "reason": nil}
+	features["projects.traffic-release"] = map[string]any{"state": "available", "scope": "two-upstream-http-metric-gates-v1", "reason": nil}
+	features["projects.windows-containers"] = map[string]any{"state": "available", "scope": "authorized-windows-container-units-v1", "reason": nil}
+	features["projects.kubernetes"] = map[string]any{"state": "available", "scope": "namespace-deployment-image-v1", "reason": nil}
+	features["projects.ai-repair"] = map[string]any{"state": "available", "scope": "plan-run-one-shot-remediation-v1", "reason": nil}
 	features["projects.task-archives"] = map[string]any{"state": "available", "scope": "pinned-task-results-v1", "reason": nil}
 	features["projects.iis-proxy"] = map[string]any{"state": "available", "scope": "registered-loopback-arr-v1", "reason": nil}
 	features["projects.recovery"] = map[string]any{"state": "available", "scope": "bounded-agent-readback-v1", "reason": nil}

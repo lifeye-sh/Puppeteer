@@ -54,6 +54,10 @@ func serveAgentStream(ctx context.Context, stream *yamux.Stream, epoch int64, sc
 	if json.Unmarshal(raw, &header) != nil {
 		return
 	}
+	if header.Type == "project.windows-container.v1" {
+		serveWindowsContainer(ctx, stream, epoch, c, attempts, raw)
+		return
+	}
 	if header.Type == "dial" {
 		serveDial(ctx, stream, epoch, scope, l, raw)
 		return

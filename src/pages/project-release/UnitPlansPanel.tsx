@@ -11,7 +11,12 @@ import PlanRecoveryPanel from './PlanRecoveryPanel';
 import TaskArchivesPanel from './TaskArchivesPanel';
 import InstallerObservationsPanel from './InstallerObservationsPanel';
 import DesktopSessionPanel from './DesktopSessionPanel';
+import DesktopBatchesPanel from './DesktopBatchesPanel';
 import WindowsInstallerDownload from './WindowsInstallerDownload';
+import TrafficReleasePanel from './TrafficReleasePanel';
+import PlanKubernetesPanel from './PlanKubernetesPanel';
+import WindowsContainerPanel from './WindowsContainerPanel';
+import PlanAIRepairPanel from './PlanAIRepairPanel';
 import LocalTaskDefinitionDownload from './LocalTaskDefinitionDownload';
 import PlanSSHPreflight from './PlanSSHPreflight';
 import PlanPreflightPanel from './PlanPreflightPanel';
@@ -191,6 +196,9 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
                     {capabilities.features['projects.desktop-session']?.state === 'available' && snapshot.unit.targetOS === 'windows' &&
                         ['desktop','files'].includes(snapshot.unit.mode) && !snapshot.variables?.length && !data.snapshotRedacted &&
                         <DesktopSessionPanel key={account.id+data.id} projectId={projectId} plan={data}/>}
+                    {capabilities.features['projects.desktop-batches']?.state === 'available' && snapshot.unit.targetOS === 'windows' &&
+                        ['desktop','files'].includes(snapshot.unit.mode) && !snapshot.variables?.length && !data.snapshotRedacted &&
+                        <DesktopBatchesPanel key={data.id} projectId={projectId} plan={data}/>}
                     {capabilities.features['projects.task-archives']?.state === 'available' && snapshot.unit.mode === 'task' && <TaskArchivesPanel projectId={projectId} plan={data}/>}
                     {snapshot.runtime?.taskResult && <TaskResultSummary contract={snapshot.runtime.taskResult}/>}
                     {capabilities.features['projects.local-task-export']?.state === 'available' && snapshot.unit.mode === 'task' &&
@@ -199,8 +207,18 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
                         <TaskScheduleSummary schedule={snapshot.runtime?.taskSchedule}/>}
                 </PlanSection>
                 <PlanSection title="异常核实与恢复">
+                    {capabilities.features['projects.ai-repair']?.state === 'available' && !data.snapshotRedacted &&
+                        (['docker-compose', 'iis-static', 'iis-aspnet', 'iis-proxy', 'windows-service', 'systemd'].includes(snapshot.unit.mode) || snapshot.unit.mode === 'files' && snapshot.unit.targetOS === 'linux') &&
+                        <PlanAIRepairPanel key={data.id} projectId={projectId} plan={data} onOpenPlan={setSelected}/>}
                     {capabilities.features['projects.recovery']?.state === 'available' && (['docker-compose','iis-static','iis-aspnet','iis-proxy','windows-service','systemd'].includes(snapshot.unit.mode) || snapshot.unit.mode === 'files' && snapshot.unit.targetOS === 'linux') && <><PlanRecoveryPanel projectId={projectId} planId={data.id}/><PlanDriftPanel projectId={projectId} planId={data.id}/></>}
                 </PlanSection>
+                {capabilities.features['projects.traffic-release']?.state === 'available' && !data.snapshotRedacted &&
+                    (['systemd','docker-compose','windows-service','iis-static','iis-aspnet','iis-proxy'].includes(snapshot.unit.mode) || snapshot.unit.mode === 'files' && snapshot.unit.targetOS === 'linux') &&
+                    <TrafficReleasePanel key={data.id} projectId={projectId} plan={data}/>}
+                {capabilities.features['projects.windows-containers']?.state === 'available' && snapshot.unit.mode === 'windows-container' && !data.snapshotRedacted &&
+                    <WindowsContainerPanel key={data.id} projectId={projectId} plan={data}/>}
+                {capabilities.features['projects.kubernetes']?.state === 'available' && snapshot.unit.mode === 'kubernetes' && !data.snapshotRedacted &&
+                    <PlanKubernetesPanel key={data.id} projectId={projectId} plan={data}/>}
             </>}
         </Drawer>
     </ProjectWorkspacePanel>;

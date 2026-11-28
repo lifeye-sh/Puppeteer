@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"puppeteer/backend/internal/platform/fault"
+	"puppeteer/backend/internal/platform/projectkube"
+	"puppeteer/backend/internal/platform/wincontainer"
 	"sort"
 	"strings"
 	"time"
@@ -281,6 +283,26 @@ func (s *Service) CreateReleasePlan(ctx context.Context, actor, projectID string
 	info, err := InspectArtifact(ctx, data)
 	if err != nil {
 		return out, err
+	}
+	if unit.Mode == "kubernetes" {
+		if len(snapshot.Variables) != 0 || snapshot.Runtime != nil {
+			return out, fault.Invalid
+		}
+		assets := make([]string, 0, len(snapshot.Targets))
+		for _, t := range snapshot.Targets {
+			assets = append(assets, t.AssetID)
+		}
+		if _, err = projectkube.ReadManifest(data, assets); err != nil {
+			return out, fault.Invalid
+		}
+	}
+	if unit.Mode == "windows-container" {
+		if len(snapshot.Variables) != 0 || snapshot.Runtime != nil {
+			return out, fault.Invalid
+		}
+		if _, err = wincontainer.ReadManifest(data, selected.SHA256); err != nil {
+			return out, fault.Invalid
+		}
 	}
 	if err = BuildPlatformReport(info, unit.TargetOS, unit.TargetArch).Validate(); err != nil {
 		return out, err

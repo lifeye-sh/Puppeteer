@@ -75,6 +75,9 @@ func (a *App) exportWindowsInstallerDefinition(w http.ResponseWriter, r *http.Re
 		}
 		for _, target := range s.Targets {
 			if target.AssetID == assetID {
+				if err = a.allowDesktopBatchTarget(ctx, planID, assetID, time.Time{}); err != nil {
+					return err
+				}
 				out = windowsInstallerDefinition{
 					Format: "nt-windows-installer-v1", ProjectID: s.ProjectID, UnitID: plan.UnitID, PlanID: plan.ID,
 					SnapshotSHA256: plan.SnapshotSHA256, AssetID: assetID, TargetArch: s.Unit.TargetArch,

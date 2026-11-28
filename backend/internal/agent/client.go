@@ -22,6 +22,7 @@ var ErrUpdate = errors.New("drained for update")
 var ErrRotate = errors.New("device key rotation requested")
 
 type Config struct {
+	WindowsContainerUnits []WindowsContainerUnit `json:"windowsContainerUnits,omitempty"`
 	HostPreparations         []projecthostprep.Local `json:"hostPreparations,omitempty"`
 	WindowsServiceUnits      []WindowsServiceUnit    `json:"windowsServiceUnits,omitempty"`
 	ServiceUnits             []ServiceUnit           `json:"serviceUnits,omitempty"`
@@ -179,7 +180,19 @@ func RunConnection(ctx context.Context, c Config, ready func(int64)) error {
 	for _, v := range c.HostPreparations {
 		hostScopes = append(hostScopes, v.Scope)
 	}
-	helloPayload, _ := json.Marshal(map[string]any{"capabilities": caps, "version": c.Version, "heartbeatSeconds": c.HeartbeatSeconds, "probeAssetId": c.ProbeAssetID, "probePlatform": projectrunner.LocalPlatform(), "fileUnits": fileUnits, "serviceUnits": serviceUnits, "windowsServiceUnits": windowsUnits, "windowsExecutionUnits": windowsExecutionUnits, "hostPreparations": hostScopes})
+	containerUnits, err := c.containerScopes()
+	if err != nil {
+		return err
+	}
+	if len(containerUnits) > 0 {
+		caps = append(caps, "project.windows-container.v1")
+	}
+	helloPayload, _ := json.Marshal(map[string]any{
+		"capabilities": caps, "version": c.Version, "heartbeatSeconds": c.HeartbeatSeconds,
+		"probeAssetId": c.ProbeAssetID, "probePlatform": projectrunner.LocalPlatform(),
+		"fileUnits": fileUnits, "serviceUnits": serviceUnits, "windowsServiceUnits": windowsUnits,
+		"windowsExecutionUnits": windowsExecutionUnits, "hostPreparations": hostScopes, "windowsContainerUnits": containerUnits,
+	})
 	if e = agentwire.WriteJSON(control, agentwire.Control{V: 1, Type: "hello", ID: "hello", Payload: helloPayload}); e != nil {
 		return e
 	}

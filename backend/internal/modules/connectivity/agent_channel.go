@@ -12,6 +12,7 @@ import (
 	"puppeteer/backend/internal/platform/fault"
 	"puppeteer/backend/internal/platform/projectrunner"
 	"puppeteer/backend/internal/platform/projecthostprep"
+	"puppeteer/backend/internal/platform/wincontainer"
 	"puppeteer/backend/internal/platform/projectservicejob"
 	"puppeteer/backend/internal/platform/projectwindowsjob"
 	"strings"
@@ -20,6 +21,7 @@ import (
 )
 
 type agentChannel struct {
+	windowsContainerUnits []wincontainer.Scope
 	hostPreparations             []projecthostprep.Scope
 	windowsOutput                bool
 	windowsOperations            bool
@@ -204,6 +206,7 @@ func (s *Service) ServeAgent(w http.ResponseWriter, r *http.Request, key string)
 		return nil
 	}
 	var capabilities struct {
+		WindowsContainerUnits []wincontainer.Scope `json:"windowsContainerUnits"`
 		HostPreparations      []projecthostprep.Scope `json:"hostPreparations"`
 		WindowsExecutionUnits []projectwindowsjob.Scope          `json:"windowsExecutionUnits"`
 		WindowsServiceUnits   []projectwindowsjob.Scope          `json:"windowsServiceUnits"`
@@ -290,6 +293,9 @@ func (s *Service) ServeAgent(w http.ResponseWriter, r *http.Request, key string)
 		k:=scope.Digest()
 		if !scope.Valid(ch.probePlatform.OS)||seenHost[k]{return nil}
 		seenHost[k]=true; ch.hostPreparations=append(ch.hostPreparations,scope)
+	}
+	if !ch.registerWindowsContainers(capabilities.Capabilities, capabilities.WindowsContainerUnits) {
+		return nil
 	}
 	if filesRequested {
 		if !ch.probe || (ch.probePlatform.OS != "linux" && ch.probePlatform.OS != "windows") || len(capabilities.FileUnits) == 0 || len(capabilities.FileUnits) > 16 {

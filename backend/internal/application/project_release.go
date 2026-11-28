@@ -9,6 +9,11 @@ import (
 
 func (a *App) routesProjectRelease(h func(string, func(http.ResponseWriter, *http.Request) error)) {
 	a.routesProjectDesktopSessions(h)
+	a.routesProjectDesktopBatches(h)
+	a.routesProjectTraffic(h)
+	a.routesProjectKubernetes(h)
+	a.routesProjectWindowsContainers(h)
+	a.routesProjectAIRepairs(h)
 	a.routesProjectConfiguration(h)
 	a.routesProjectTargets(h)
 	a.routesProjectMembers(h)

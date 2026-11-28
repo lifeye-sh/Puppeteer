@@ -1,5 +1,15 @@
 # beta0.12 源码候选
 
+## 跨平台发布中心三期
+
+升级这版源码候选会迁移数据库至 165，系统能力修订号为 135。已使用含旧项目、审批、发布计划和桌面采样回执的隔离数据库验证从 159 升级到 165，并核对备份恢复后的记录。发布计划按部署方式显示可用操作。
+
+- Windows 桌面计划可以分组发放安装包、登记安装结果，并在已授权用户的会话中启动程序或启用登录启动。[桌面会话](../../docs/backend/implementation/windows-desktop-session.md) · [终端分批](../../docs/backend/implementation/desktop-distribution-batches.md) · [绿色软件](../../docs/backend/implementation/windows-desktop-packages.md)
+- 管理员绑定蓝、绿两个应用入口后，操作员可在计划中调整真实请求的比例。页面显示两端健康、请求量、错误率和响应耗时，越过设定阈值时流量返回蓝端。[配置蓝绿路由](../../docs/backend/implementation/release-traffic.md)
+- Windows 容器部署单元可核对主机与镜像兼容性、部署固定摘要的镜像、检查健康并回滚。原生 Windows Engine 的主机与镜像组合需在相应主机上验证。[Windows 容器执行器](../../docs/backend/implementation/windows-containers.md)
+- Kubernetes 计划可跨集群更新已授权命名空间内的 Deployment。每个目标单独记录进度和失败原因，可只重试失败目标或恢复原镜像。[多集群发布](../../docs/backend/implementation/kubernetes-releases.md)
+- 失败或结果未明的运行可发起 AI 分析。授权限定到原运行和目标，超出授权的建议可转为新的变更计划并重新审批。[受控 AI 修复](../../docs/backend/implementation/release-ai-repair.md)
+
 ## Windows 远程桌面自动调整分辨率（2026-11-28）
 
 拖动浏览器窗口或切换全屏后，桌面先按比例缩放。窗口大小稳定 0.5 秒后，工作区按当前画质和可用空间自动重连，远端 Windows 桌面随之改变分辨率。重新连接期间画面会短暂刷新。后台标签页回到前台时再应用新的尺寸。

@@ -67,6 +67,21 @@ export default function UnitRuntimePanel({projectId, unit, onClose}: {projectId:
     };
     const data = query.data;
     const config = data?.config;
+    if (unit.mode === 'kubernetes' || unit.mode === 'windows-container') {
+        const kubernetes = unit.mode === 'kubernetes';
+        return <ProjectWorkspacePanel title={`${unit.name} · 运行配置`} open size={900} onClose={onClose}>
+            <Alert type="info" showIcon title={kubernetes ? '运行配置由集群内的 Deployment 管理' : '运行配置随 Windows 容器制品发布'}
+                description={kubernetes
+                    ? '在集群中配置启动参数、环境变量和就绪探针。在制品 ZIP 根目录放入 kubernetes-release.json，填写每个目标的集群、命名空间、Deployment、容器和镜像摘要。'
+                    : '在制品 ZIP 根目录放入 windows-container.json，填写镜像摘要和部署所需的端口、公开配置及数据卷。健康检查使用镜像内的 HEALTHCHECK。'}/>
+            <Typography.Paragraph>将制品关联到此部署单元并创建发布计划后，可以在计划详情中发布、观察和恢复。</Typography.Paragraph>
+            {(query.error || error) && <Alert type="error" title={query.error?.message || error}/>}
+            {data && config && <Popconfirm title="清除旧运行配置以使用制品清单？" onOpenChange={open => {if (open) setClearVersion(data.unit.version);}}
+                onConfirm={() => !readOnly && clearVersion !== undefined && mutate(() => projectReleaseApi.clearRuntime(projectId, unit.id, clearVersion))}>
+                <Button disabled={readOnly || busy}>清除旧运行配置</Button>
+            </Popconfirm>}
+        </ProjectWorkspacePanel>;
+    }
     return <ProjectWorkspacePanel title={`${unit.name} · 运行配置`} open size={900} onClose={() => {if (!busy) {cancel(); onClose();}}} closable={!busy} maskClosable={!busy}>
         <Alert type="info" showIcon title="保存发布目录、运行参数和健康检查定义，不会立即部署或修改资产。"/>
         <div style={{marginBlock: 12}}><RuntimeTemplatePanel projectId={projectId} unit={unit} disabled={busy || readOnly} onUse={preview => {

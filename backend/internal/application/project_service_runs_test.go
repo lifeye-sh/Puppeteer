@@ -523,6 +523,7 @@ func TestProjectServiceNativeTLSDeployment(t *testing.T) {
 	}
 	expect(t, call(t, srv.URL, "GET", base+"/service-runs/"+id+"/logs", nil, owner, origin), 409)
 	assertServiceLogs(nextID)
+	assertNativeRepairRestart(t, srv, pool, owner, base, plan["id"].(string), f.Unit, nextID, next.SnapshotSHA256, stateDirectory+"/starts")
 	previousCount, countErr := os.ReadFile(stateDirectory + "/starts")
 	starts, parseErr := strconv.Atoi(string(previousCount))
 	if countErr != nil || parseErr != nil || starts < 2 {

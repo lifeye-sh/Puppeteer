@@ -236,12 +236,23 @@ class ProjectMigrationTest(unittest.TestCase):
                 JOIN release_plan_service_deliveries d ON d.grant_id=g.id
                 JOIN release_plans p ON p.id=d.plan_id JOIN release_plans src ON src.id=g.source_plan_id"""
             expected_service = f'restore-ci|t|restore-plan|restored-promotion|{plan_digest}|{service_delivery_id}|{service_request_hash}'
+            self.assertEqual(query(source, 'SELECT schema_version FROM instance_state;'), '159')
+            query(source, """INSERT INTO release_desktop_challenges
+                (id,project_id,plan_id,asset_id,operator_id,issued_at,expires_at,challenge,public_key,observed_at,state,payload,signature)
+                SELECT gen_random_uuid(),p.project_id,p.id,t.asset_id,u.id,now(),now()+interval '5 minutes',
+                       '{}'::jsonb,decode('01','hex'),now(),'not_running',decode('02','hex'),decode('03','hex')
+                FROM release_plans p JOIN release_plan_targets t ON t.plan_id=p.id CROSS JOIN users u
+                WHERE p.name='restore-plan' AND u.username='pdr-fixture' LIMIT 1;""")
+            for name in ('160_release_traffic.sql', '161_windows_container_runs.sql', '162_release_kubernetes.sql',
+                         '163_release_ai_repairs.sql', '164_release_desktop_actions.sql', '165_desktop_distribution_batches.sql'):
+                migrate(ROOT / 'backend/migrations' / name)
             dump = f'/tmp/{source}.dump'
             run('pg_dump', '-U', db_user, '-d', source, '-Fc', '-f', dump)
             run('pg_restore', '-U', db_user, '-d', target, '--exit-on-error', '--no-owner', '--no-acl', dump)
             self.assertEqual(query(target, "SELECT p.slug||'|'||p.name||'|'||p.archived||'|'||p.version||'|'||u.username FROM release_projects p JOIN users u ON u.id=p.owner_id;"), 'orders|订单服务|true|4|pdr-fixture')
             self.assertEqual(query(target, "SELECT count(*) FROM permissions WHERE action='project.manage';"), '1')
-            self.assertEqual(query(target, 'SELECT schema_version FROM instance_state;'), '159')
+            self.assertEqual(query(target, 'SELECT schema_version FROM instance_state;'), '165')
+            self.assertEqual(query(target, "SELECT state,claimed_at IS NULL,encode(signature,'hex') FROM release_desktop_challenges;"), 'not_running|t|03')
             self.assertEqual(query(target, 'SELECT purpose FROM release_project_secrets;'), 'legacy')
             self.assertEqual(query(target, service_evidence), expected_service)
             self.assertEqual(query(target, schedule_evidence), expected_schedules)
@@ -259,7 +270,7 @@ class ProjectMigrationTest(unittest.TestCase):
             self.assertEqual(query(target, 'SELECT artifact_id FROM release_source_imports;'), artifact_id)
             self.assertEqual(query(target, "SELECT probe_asset_id||'|'||probe_asset_version||'|'||probe_binding_version FROM agent_gateway_configs;"), probe_binding)
             self.assertEqual(query(target, "SELECT u.slug||'|'||c.runtime||'|'||e.tier||'|'||u.target_os||'|'||u.mode FROM release_units u JOIN release_components c ON c.id=u.component_id JOIN release_environments e ON e.id=u.environment_id;"), 'api-test|go|test|linux|systemd')
-            self.assertEqual(query(target, 'SELECT max(version) FROM migration_history;'), '159')
+            self.assertEqual(query(target, 'SELECT max(version) FROM migration_history;'), '165')
             self.assertEqual(json.loads(query(target, 'SELECT platform_report FROM release_artifacts;')), platform_report)
             self.assertEqual(query(target, 'SELECT manifest_sha256 FROM release_versions;'), manifest_hash)
             self.assertEqual(query(target, 'SELECT snapshot_sha256 FROM release_plans WHERE promotion_source_plan_id IS NULL;'), plan_digest)

@@ -159,12 +159,33 @@ func TestProjectDesktopSession(t *testing.T) {
 	}
 	second := issue(enroll, 200)
 	waiting := sign(second, "not_running", time.Now().UTC())
+	act := enroll
+	act.Operation = "launch"
+	launch := issue(act, 200)
+	claim := func(c desktopChallenge, status int) {
+		t.Helper()
+		expect(t, call(t, server.URL, "POST", base+"/claim", sign(c, "claim", time.Now().UTC()), nil, origin), status)
+	}
+	submit(sign(launch, "running", time.Now().UTC()), 409)
+	badAction := launch
+	badAction.Operation = "enable_login"
+	claim(badAction, 403)
+	fakeClaim := sign(launch, "claim", time.Now().UTC())
+	fakeClaim.Signature[0] ^= 1
+	expect(t, call(t, server.URL, "POST", base+"/claim", fakeClaim, nil, origin), 403)
+	claim(launch, 200)
+	claim(launch, 409)
+	submit(sign(launch, "waiting_login", time.Now().UTC()), 422)
+	submit(sign(launch, "exited", time.Now().UTC()), 200)
+	act.Operation = "enable_login"
+	loginGrant := issue(act, 200)
 	var actor string
 	if err := pool.QueryRow(t.Context(), "SELECT owner_id FROM release_projects WHERE id=$1", project).Scan(&actor); err != nil {
 		t.Fatal(err)
 	}
 	policy := authorization.PolicyDocument{Name: "desktop target revoked", Enabled: true, UserIDs: []string{actor}, Actions: map[string]bool{"connect": false}, Timezone: "UTC", Mode: "blacklist"}
 	pid := postID(t, server, "/api/admin/policies/strategy", policy, owner)
+	claim(loginGrant, 403)
 	submit(waiting, 403)
 	issue(enroll, 403)
 	list = readTargets(t, server, owner, base)
@@ -172,12 +193,29 @@ func TestProjectDesktopSession(t *testing.T) {
 		t.Fatal("revoked asset exposed", list)
 	}
 	expect(t, call(t, server.URL, "DELETE", "/api/admin/policies/strategy/"+pid+"?version=1", nil, owner, origin), 204)
+	claim(loginGrant, 200)
+	submit(sign(loginGrant, "waiting_login", time.Now().UTC()), 200)
 	submit(waiting, 200)
 	expired := issue(enroll, 200)
 	if _, err := pool.Exec(t.Context(), `UPDATE release_desktop_challenges SET issued_at=issued_at-interval '6 minutes',expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`, expired.ChallengeID); err != nil {
 		t.Fatal(err)
 	}
 	submit(sign(expired, "running", time.Now().UTC()), 409)
+	expiredAction := issue(act, 200)
+	claim(expiredAction, 200)
+	if _, err := pool.Exec(t.Context(), `UPDATE release_desktop_challenges SET issued_at=issued_at-interval '6 minutes',expires_at=clock_timestamp()-interval '1 second' WHERE id=$1`, expiredAction.ChallengeID); err != nil {
+		t.Fatal(err)
+	}
+	rowFound := false
+	for _, entry := range readTargets(t, server, owner, base)["items"].([]any) {
+		row := entry.(map[string]any)
+		if row["challengeId"] == expiredAction.ChallengeID {
+			rowFound = row["state"] == "unconfirmed"
+		}
+	}
+	if !rowFound {
+		t.Fatal("expired claimed action lost its unresolved outcome")
+	}
 	for range 8 {
 		issue(enroll, 200)
 	}
@@ -224,7 +262,7 @@ func TestProjectDesktopSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	var completed, pending int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE observed_at IS NOT NULL),count(*) FILTER(WHERE observed_at IS NULL) FROM release_desktop_challenges WHERE plan_id=$1`, planID).Scan(&completed, &pending); err != nil || completed != 2 || pending != 0 {
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FILTER(WHERE observed_at IS NOT NULL),count(*) FILTER(WHERE observed_at IS NULL) FROM release_desktop_challenges WHERE plan_id=$1`, planID).Scan(&completed, &pending); err != nil || completed != 4 || pending != 0 {
 		t.Fatalf("restore observations=%d challenges=%d error=%v", completed, pending, err)
 	}
 }

@@ -32,3 +32,25 @@
 ```powershell
 ./nt-desktop-session.ps1 -Action forget -Policy ./desktop-policy.json
 ```
+
+## 在指定的用户会话启动程序
+
+在「安装与任务」选择桌面操作授权，将动作设为「启动程序」，使用同一次 Windows 登录的登记文件和核对过的公钥指纹。目标用户打开自己的普通 PowerShell，输入通过独立渠道核实的发布中心 HTTPS 地址并执行以下命令。工具向这个服务提交本机签名以领取一次性授权。服务会再次检查操作、有效期、原操作员的项目及资产权限，以及生产环境审批。
+
+```powershell
+./nt-desktop-session.ps1 -Action launch -Server https://release.example.org -Policy ./desktop-policy.json -Challenge ./desktop-challenge.json -OutputFile ./launch-result.json
+```
+
+组件在当前用户的活动桌面打开策略指定的程序，启动前锁定路径并复核程序摘要。若该用户的该会话中已经运行了同一个程序，工具返回运行中。将生成的签名记录导入计划。已领取的授权只能用于这一次操作，遇到网络中断可先通过普通采样核实程序状态。
+
+启动结果写入后，请保留工具窗口，直到它启动的程序退出。下一次普通采样可以区分仍在运行、正常退出以及异常退出。提前关闭观察窗口会中止退出码记录。只有检测到指定映像且属于指定用户和会话时才显示运行中。
+
+选择「登录时启动」并把配套的本机登录模块和启动脚本放在同一目录后，由目标用户使用 `-Action enable_login` 领取对应授权。成功回执显示「已启用，等待登录」。下一次 Windows 登录会在用户桌面上按本机批准的程序路径和摘要执行。再次核实实际运行状态时，用新会话的公钥登记申请采样。
+
+默认使用 Windows 认可的服务器证书。使用企业私有证书中心时，目标用户可通过独立渠道核验根证书文件，再传入 `-CAFile .\organization-root.cer`。此设置只用于本次请求，继续验证服务器名称、证书链、有效期和吊销状态。私有证书中心的吊销列表须可达。
+
+## Windows 与发布中心联动回归
+
+使用隔离 PostgreSQL 和新的空交换目录。在测试容器把 `29819/tcp`（HTTPS）和 `29820/tcp`（吊销列表）分别发布到宿主机回环地址的独立端口。设置 `NT_TEST_DATABASE_URL` 指向测试数据库，`NT_DESKTOP_TEST_EXCHANGE` 指向挂载的交换目录，`NT_DESKTOP_TEST_ORIGIN` 设为对应的 `https://127.0.0.1:端口`，`NT_DESKTOP_TEST_CRL` 设为对应的 `http://127.0.0.1:端口/revocations.crl`。
+
+在 `backend` 目录运行 `go test -count=1 -v ./internal/application -run '^TestDesktopNativeTLS$'`。同时在当前 Windows 用户的普通 PowerShell 执行 `Test-DesktopNativeTLS.ps1 -Exchange <宿主机上的同一目录> -Server <上述 HTTPS 地址>`。该用例通过真实 API 签发授权、本机 CNG 签名领取、运行 Windows 随附程序和登记真实登录快捷方式，并将结果导入计划。测试拒绝重复领取与重复导入，结束后撤销登录启动和本机密钥。交换目录内的测试公钥、签名记录与一次性授权可在测试结束后清理。

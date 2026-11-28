@@ -7,6 +7,7 @@ COPY . .
 ENV GOMAXPROCS=2
 RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server && \
     CGO_ENABLED=0 go build -trimpath -o /out/nt ./cmd/nt && \
+    CGO_ENABLED=0 go build -trimpath -o /out/nt-release-traffic ./cmd/nt-release-traffic && \
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o /out/nt-agent-linux-amd64 ./cmd/nt-agent && \
     CGO_ENABLED=0 go build -trimpath -o /out/nt-agent-release ./cmd/nt-agent-release && \
     CGO_ENABLED=0 go build -trimpath -o /out/proxy-fixture ./fixtures/proxy && \

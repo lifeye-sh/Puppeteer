@@ -29,6 +29,10 @@ func operationView(r projectrelease.ServiceOperation, actor string) projectServi
 	return projectServiceOperationView{ID: r.ID, SourceRunID: r.SourceRunID, Action: r.Action, State: r.State, Reason: r.Reason, CreatedAt: r.CreatedAt, EndedAt: r.EndedAt, CanStart: r.ActorID == actor && r.State == projectrunner.Queued && time.Now().Before(r.QueueUntil), CanCancel: r.ActorID == actor && (r.State == projectrunner.Queued || r.State == projectrunner.Running), CanResolve: r.State == projectrunner.Unknown && r.Deadline != nil && !time.Now().Before(*r.Deadline), CanReconcile: r.State == projectrunner.Unknown}
 }
 func (a *App) runServiceOperation(ctx context.Context, actor, project, id, ip, request string, recovery bool, resolve ...bool) error {
+	return a.runAuthorizedServiceOperation(ctx, actor, project, id, ip, request, projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip)), recovery, resolve...)
+}
+
+func (a *App) runAuthorizedServiceOperation(ctx context.Context, actor, project, id, ip, request string, authorize projectrelease.ReviewAuthorize, recovery bool, resolve ...bool) error {
 	select {
 	case a.projectFileSlots <- struct{}{}:
 		defer func() { <-a.projectFileSlots }()
@@ -36,7 +40,6 @@ func (a *App) runServiceOperation(ctx context.Context, actor, project, id, ip, r
 		return fault.Conflict
 	}
 	store := a.projectServiceStore(request, ip)
-	authorize := projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip))
 	op, source, e := store.GetOperation(ctx, actor, project, id, authorize)
 	if e != nil {
 		return e

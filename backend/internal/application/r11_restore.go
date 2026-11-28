@@ -71,6 +71,21 @@ func (a *App) QuarantineRestoredState(ctx context.Context, restoreID string, sco
 		if e := projectrelease.New(a.db).PauseRestoredRollouts(c); e != nil {
 			return e
 		}
+		if _, e := a.db.Exec(c, "UPDATE release_desktop_batches SET state='paused',version=version+1 WHERE state='active'"); e != nil {
+			return e
+		}
+		if _, e := a.db.Exec(c, `WITH reset AS (
+			UPDATE release_traffic_routes SET version=version+1,state='rolled_back',weight=0,reason='restored_requires_review',
+			requester_id=NULL,review_id=NULL,request_ip='',observed_at=NULL,applied_at=NULL WHERE weight>0
+			RETURNING id,version,reason,report)
+			INSERT INTO release_traffic_events(route_id,version,action,reason,weight,evidence)
+			SELECT id,version,'restore',reason,0,report FROM reset`); e != nil {
+			return e
+		}
+		if _, e := a.db.Exec(c, `UPDATE release_ai_repairs SET worker_done=true,expires_at=LEAST(expires_at,clock_timestamp()),
+			state=CASE WHEN state='dispatched' THEN state ELSE 'cancelled' END WHERE state IN ('awaiting_model','ready','dispatched')`); e != nil {
+			return e
+		}
 		if _, e := a.db.Exec(c, `UPDATE release_recovery_policies SET enabled=false,version=version+1 WHERE enabled`); e != nil {
 			return e
 		}

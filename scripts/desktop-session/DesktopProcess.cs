@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -11,6 +12,38 @@ namespace NextTerminal.DesktopSession
 {
     public static class DesktopProcess
     {
+        [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+        static extern SafeFileHandle CreateFileW(string path, uint access, uint sharing, IntPtr security, uint disposition, uint flags, IntPtr template);
+
+        sealed class DirectoryPins : IDisposable
+        {
+            internal readonly List<SafeFileHandle> Handles = new List<SafeFileHandle>();
+            public void Dispose() { foreach (var h in Handles) h.Dispose(); }
+        }
+
+        // Hold each ancestor without delete sharing while CreateProcess opens the
+        // approved image by name. This prevents directory rename/reparse swaps.
+        public static IDisposable PinImageDirectory(string executable)
+        {
+            var pins = new DirectoryPins();
+            try
+            {
+                var parents = new Stack<DirectoryInfo>();
+                for (var d = new System.IO.FileInfo(executable).Directory; d != null; d = d.Parent)
+                    parents.Push(d);
+                foreach (var d in parents)
+                {
+                    var h = CreateFileW(d.FullName, 0x80, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+                    pins.Handles.Add(h);
+                    if (h.IsInvalid || !GetFileInformationByHandle(h, out var info))
+                        throw new Win32Exception(Marshal.GetLastWin32Error());
+                    if ((info.Attributes & 0x400) != 0)
+                        throw new IOException("Linked executable directory.");
+                }
+                return pins;
+            }
+            catch { pins.Dispose(); throw; }
+        }
         [DllImport("wtsapi32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern bool WTSQuerySessionInformationW(IntPtr server, int session, int info, out IntPtr buffer, out int bytes);
         [DllImport("wtsapi32.dll")]

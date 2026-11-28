@@ -65,8 +65,10 @@ function ProjectWorkspace({id}: {id: string}) {
     const watchedKind = Form.useWatch('kind', form);
     const componentId = Form.useWatch('componentId', form);
     const targetOS = Form.useWatch('targetOS', form);
+    const targetArch = Form.useWatch('targetArch', form);
     const component = data?.components.find(item => item.id === componentId);
     const availableModes = catalog?.modes.filter(mode => mode.systems.includes(targetOS)
+        && (mode.value!=='windows-container'||targetArch==='amd64')
         && !!component && mode.kinds.includes(component.kind) && mode.runtimes.includes(component.runtime)) ?? [];
     const readOnly = !data || data.project.archived || data.project.accessRole === 'viewer' || !!configuration.error;
     const ownerCanView = data?.project.accessRole === 'owner' && !configuration.error;
@@ -274,6 +276,7 @@ function ProjectWorkspace({id}: {id: string}) {
             {error && <Alert type="error" title={error} style={{marginBottom: 12}}/>}
             <Form form={form} layout="vertical" disabled={busy || readOnly} onValuesChange={changed => {
                 if ('componentId' in changed || 'targetOS' in changed) form.setFieldValue('mode', undefined);
+                if ('targetArch' in changed && changed.targetArch!=='amd64' && form.getFieldValue('mode')==='windows-container') form.setFieldValue('mode', undefined);
                 if ('kind' in changed) form.setFieldValue('runtime', changed.kind === 'static' ? 'static' : form.getFieldValue('runtime') === 'static' ? 'custom' : form.getFieldValue('runtime'));
             }}>
                 <Form.Item name="name" label="名称" rules={[{required: true, whitespace: true, max: 120}]}><Input maxLength={120}/></Form.Item>

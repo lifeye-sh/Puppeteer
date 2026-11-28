@@ -43,6 +43,8 @@ func ConfigurationCatalog() Catalog {
 			{"task", "一次性或定时任务", []string{"linux", "windows"}, []string{"console", "worker"}, serverRuntimes},
 			{"desktop", "Windows 桌面程序", []string{"windows"}, []string{"desktop"}, serverRuntimes},
 			{"docker-compose", "Docker Compose", []string{"linux"}, []string{"web", "service", "worker", "console", "static"}, []string{"nodejs", "python", "go", "dotnet", "java", "static", "custom"}},
+			{"windows-container", "Windows 容器", []string{"windows"}, []string{"web", "service", "worker", "console", "static"}, []string{"nodejs", "python", "go", "dotnet", "java", "custom", "static"}},
+			{"kubernetes", "Kubernetes Deployment", []string{"linux", "windows"}, []string{"web", "service", "worker", "console", "static"}, []string{"nodejs", "python", "go", "dotnet", "java", "static", "custom"}},
 		},
 		ExecutionAvailable: false,
 	}
@@ -88,6 +90,9 @@ func ValidateUnit(in *UnitInput, component Component) error {
 	}
 	catalog := ConfigurationCatalog()
 	if !ValidID(in.ComponentID) || !ValidID(in.EnvironmentID) || !hasOption(catalog.Systems, in.TargetOS) || !hasOption(catalog.Architectures, in.TargetArch) {
+		return fault.Invalid
+	}
+	if in.Mode == "windows-container" && in.TargetArch != "amd64" {
 		return fault.Invalid
 	}
 	for _, mode := range catalog.Modes {

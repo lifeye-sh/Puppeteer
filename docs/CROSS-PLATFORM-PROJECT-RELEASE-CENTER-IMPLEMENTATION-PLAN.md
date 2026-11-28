@@ -193,6 +193,16 @@ PDR-00/01 冻结以下逻辑实体，物理表按实现约定命名：
 
 第三期每项单独交付，不用“高级发布”总开关同时开放未经验证的能力。
 
+### 源码候选功能（2026-11-28）
+
+| 工作包 | 已接入的用户操作 | 开发验证范围 |
+|---|---|---|
+| PDR-18 | 按终端分组发放安装包，在已授权的 Windows 用户会话中启动、设置登录启动，查看安装和运行两种回执。绿色软件支持升级与恢复。 | 从真实发布中心签发授权，到 Windows 用户通过 HTTPS 领取、执行并回传签名记录。另已验证正常和异常退出、按回执放行下一组、暂停和单机重试。[桌面分批](backend/implementation/desktop-distribution-batches.md) · [绿色软件](backend/implementation/windows-desktop-packages.md) |
+| PDR-19 | 在绑定路由器的计划上逐步调整绿端的真实请求比例。两端健康、样本量、错误率和耗时决定能否继续，指标恶化可自动恢复蓝端。 | 两个 HTTP 源站实测 25% 灰度、全量切换、异常回退和手动回退。恢复控制面备份后，原切流意图回到 0%。[流量发布](backend/implementation/release-traffic.md) |
+| PDR-20 | 独立的 Windows 容器部署方式，核对主机与镜像、发布固定摘要、查看健康、继续中断操作、回滚。 | 已覆盖 API、认证 Agent、模拟引擎、Windows 配置加载和兼容规则。实际 Windows 容器主机与基础镜像的组合仍待原生运行验证。[容器兼容矩阵](backend/implementation/windows-containers.md) |
+| PDR-21 | 按集群和命名空间更新指定 Deployment，查看各目标状态，单独重试失败目标或恢复原镜像。 | 两个隔离集群接口覆盖部分失败和重试；真实 Kubernetes v1.34.1 API Server 与 etcd 覆盖授权、修改、冲突和恢复。该环境未调度实际 Pod。[多集群发布](backend/implementation/kubernetes-releases.md) |
+| PDR-22 | 为单次故障授权分析、核实回执或重启目标服务，可选择自动处理。变更需关联新的固定计划，原始模型回答与处理时间线可查。 | 经隔离模型接口、PostgreSQL 和实际 Agent 核实丢失回执、越权建议转新计划。原生 systemd 服务在授权重启后启动计数从 2 增至 3，两次重复执行后仍为 3。[受控修复](backend/implementation/release-ai-repair.md) |
+
 **PDR-18 开发进度（2026-11-27）**　人工 EXE 安装支持登记交接、复核或取消。固定 Windows 计划新增桌面会话公钥登记、一次采样授权和签名记录导入，运行结果按资产、用户和采样时间查看。已在本机 Windows 与隔离发布中心验证；指定资产 `work` 的远程桌面试点待完成。[验收记录](backend/acceptance/PDR-18-desktop-session.md) · [人工安装操作指南](backend/implementation/windows-installers.md#人工安装或升级-exe)
 
 **PDR-18 开发进度（2026-11-28）**　人工 EXE 卸载支持按目标资产和已批准的安装版本登记交接。目标用户手动卸载后，操作员可将本机复核或取消记录导入同一计划。[人工卸载指南](backend/implementation/windows-installers.md#人工卸载-exe)

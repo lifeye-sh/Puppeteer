@@ -104,7 +104,7 @@ func legacyProxyProcess(mode string, config *RuntimeConfig) bool {
 }
 
 func ValidateRuntime(unit Unit, config *RuntimeConfig) error {
-	if config == nil {
+	if config == nil || unit.Mode == "kubernetes" || unit.Mode == "windows-container" {
 		return fault.Invalid
 	}
 	if config.Deployment != nil {

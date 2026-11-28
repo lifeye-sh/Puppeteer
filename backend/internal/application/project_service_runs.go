@@ -29,8 +29,11 @@ func serviceTarget(t connectivity.AgentServiceTarget) projectrelease.ServiceTarg
 	return projectrelease.ServiceTarget{RunnerID: t.AgentID, Scope: t.Scope, Platform: t.Capability.Platform, EnvironmentSupported: t.EnvironmentSupported, RetentionSupported: t.RetentionSupported, StateDirectorySupported: t.StateDirectorySupported}
 }
 func (a *App) reconcileProjectServices(ctx context.Context, actor, projectID, id, ip, request string) error {
+	return a.reconcileAuthorizedProjectServices(ctx, actor, projectID, id, ip, request, projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip)))
+}
+
+func (a *App) reconcileAuthorizedProjectServices(ctx context.Context, actor, projectID, id, ip, request string, authorize projectrelease.ReviewAuthorize) error {
 	store := a.projectServiceStore(request, ip)
-	authorize := projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip))
 	run, err := store.ReconciliationRequest(ctx, actor, projectID, id, authorize)
 	if err != nil {
 		return err

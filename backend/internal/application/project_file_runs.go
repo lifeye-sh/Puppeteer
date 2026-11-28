@@ -33,8 +33,11 @@ func (a *App) reconcileProjectFiles(ctx context.Context, actor, projectID, id, i
 	return a.confirmProjectFiles(ctx, actor, projectID, id, ip, request, false)
 }
 func (a *App) confirmProjectFiles(ctx context.Context, actor, projectID, id, ip, request string, completeRecord bool) error {
+	return a.confirmAuthorizedProjectFiles(ctx, actor, projectID, id, ip, request, completeRecord, projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip)))
+}
+
+func (a *App) confirmAuthorizedProjectFiles(ctx context.Context, actor, projectID, id, ip, request string, completeRecord bool, authorize projectrelease.ReviewAuthorize) error {
 	store := a.projectFileStore(request, ip)
-	authorize := projectrelease.ReviewAuthorize(a.projectProbeAuthorization(ip))
 	run, err := store.ReconciliationRequest(ctx, actor, projectID, id, authorize)
 	if err != nil {
 		return err

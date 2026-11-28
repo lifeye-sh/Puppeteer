@@ -33,6 +33,12 @@ func TestRuntimeTargetPaths(t *testing.T) {
 	}
 }
 func TestRuntimeValidation(t *testing.T) {
+	for _, mode := range []string{"kubernetes", "windows-container"} {
+		unit := Unit{UnitInput: UnitInput{TargetOS: "windows", Mode: mode}}
+		if ValidateRuntime(unit, &RuntimeConfig{Health: HealthConfig{Kind: "none"}}) == nil {
+			t.Fatalf("accepted unit runtime for manifest-based mode %s", mode)
+		}
+	}
 	for _, os := range []string{"linux", "windows"} {
 		unit, cfg := runtimeFixture(os, "task")
 		if err := ValidateRuntime(unit, cfg); err != nil {

@@ -39,12 +39,14 @@ type desktopIdentity struct {
 }
 type desktopEnrollment struct {
 	desktopIdentity
+	Operation string `json:"operation,omitempty"`
 	AssetID   string `json:"assetId"`
 	ReviewID  string `json:"reviewId,omitempty"`
 	PublicKey []byte `json:"publicKey"`
 }
 type desktopSummary struct {
 	desktopIdentity
+	Operation   string    `json:"operation,omitempty"`
 	ChallengeID string    `json:"challengeId"`
 	AssetID     string    `json:"assetId"`
 	IssuedAt    time.Time `json:"issuedAt"`
@@ -88,6 +90,9 @@ func desktopPublicKey(der []byte) (*rsa.PublicKey, error) {
 	return rsaKey, nil
 }
 func (v desktopEnrollment) validate() error {
+	if v.Operation != "" && v.Operation != "launch" && v.Operation != "enable_login" {
+		return fault.Invalid
+	}
 	if !projectrelease.ValidID(v.AssetID) || (v.ReviewID != "" && !projectrelease.ValidID(v.ReviewID)) || !desktopSID.MatchString(v.SID) || v.SessionID <= 0 || !installerDigest.MatchString(v.ExecutableSHA256) {
 		return fault.Invalid
 	}
@@ -114,9 +119,18 @@ func (v desktopEvidence) observation() (desktopObservation, error) {
 	if start, err := d.Token(); err != nil || start != json.Delim('{') {
 		return out, fault.Invalid
 	}
+	operationFound := false
 	for d.More() {
 		token, err := d.Token()
 		key, ok := token.(string)
+		if key == "operation" && !operationFound && err == nil {
+			value, e := d.Token()
+			if e != nil || value != "launch" && value != "enable_login" {
+				return out, fault.Invalid
+			}
+			operationFound = true
+			continue
+		}
 		i := slices.Index(fields, key)
 		if err != nil || !ok || i < 0 {
 			return out, fault.Invalid
@@ -135,7 +149,17 @@ func (v desktopEvidence) observation() (desktopObservation, error) {
 		return out, fault.Invalid
 	}
 	if err := json.Unmarshal(v.Payload, &out); err != nil || out.Format != desktopObservationFormat ||
-		!projectrelease.ValidID(out.ChallengeID) || !slices.Contains([]string{"running", "not_running"}, out.State) || out.ObservedAt.IsZero() {
+		!projectrelease.ValidID(out.ChallengeID) || out.ObservedAt.IsZero() {
+		return out, fault.Invalid
+	}
+	valid := slices.Contains([]string{"running", "not_running", "exited", "failed"}, out.State)
+	if out.Operation == "launch" {
+		valid = slices.Contains([]string{"claim", "running", "exited", "failed"}, out.State)
+	}
+	if out.Operation == "enable_login" {
+		valid = slices.Contains([]string{"claim", "waiting_login", "failed"}, out.State)
+	}
+	if !valid {
 		return out, fault.Invalid
 	}
 	return out, nil
@@ -143,6 +167,7 @@ func (v desktopEvidence) observation() (desktopObservation, error) {
 
 func (a *App) routesProjectDesktopSessions(h func(string, func(http.ResponseWriter, *http.Request) error)) {
 	const base = "/api/projects/{id}/plans/{planId}/desktop-session"
+	h("POST "+base+"/claim", a.claimDesktopAction)
 	s := projectrelease.New(a.db)
 	for _, route := range []string{"GET " + base, "POST " + base + "/challenges", "POST " + base + "/observations"} {
 		h(route, func(w http.ResponseWriter, r *http.Request) error {
@@ -171,6 +196,9 @@ func (a *App) routesProjectDesktopSessions(h func(string, func(http.ResponseWrit
 				}
 				if observation, err = signed.observation(); err != nil {
 					return err
+				}
+				if observation.State == "claim" {
+					return fault.Invalid
 				}
 			}
 			var result any
@@ -201,12 +229,21 @@ func (a *App) routesProjectDesktopSessions(h func(string, func(http.ResponseWrit
 					if e = s.ValidatePlanReview(c, user.ID, project, plan, enrollment.ReviewID, auth); e != nil {
 						return e
 					}
+					if e = a.allowDesktopBatchTarget(c, plan, enrollment.AssetID, time.Time{}); e != nil {
+						return e
+					}
 					var challenge desktopChallenge
 					challenge, e = a.issueDesktopChallenge(c, p, user.ID, enrollment)
+					if e == nil && enrollment.Operation != "" {
+						_, e = a.db.Exec(c, "UPDATE release_desktop_challenges SET request_ip=$2 WHERE id=$1", challenge.ChallengeID, sourceIP(r))
+					}
 					summary, result, action = challenge.desktopSummary, challenge, "project.desktop-session.authorized"
 				} else {
 					var item desktopRecord
 					item, e = a.consumeDesktopChallenge(c, s, p, user.ID, observation, signed, auth)
+					if e == nil {
+						e = a.recordDesktopBatchRun(c, plan, observation, signed)
+					}
 					summary, result, action = item.desktopSummary, item, "project.desktop-session.observed"
 				}
 				if e != nil {
@@ -215,6 +252,7 @@ func (a *App) routesProjectDesktopSessions(h func(string, func(http.ResponseWrit
 				return a.audit.Detail(c, user.ID, action, requestID(r), sourceIP(r), map[string]string{
 					"projectId": project, "planId": plan, "assetId": summary.AssetID, "challengeId": summary.ChallengeID,
 					"keySha256": summary.KeySHA256, "executableSha256": summary.ExecutableSHA256, "snapshotSha256": p.SnapshotSHA256,
+					"operation": summary.Operation,
 				})
 			})
 			if err != nil {
@@ -263,6 +301,7 @@ func (a *App) issueDesktopChallenge(ctx context.Context, p projectrelease.Releas
 	rand.Read(nonce[:])
 	out = desktopChallenge{
 		desktopSummary: desktopSummary{
+			Operation:       in.Operation,
 			desktopIdentity: in.desktopIdentity, ChallengeID: uuid.NewString(), AssetID: in.AssetID,
 			IssuedAt: now, ExpiresAt: expires,
 		},
@@ -286,7 +325,7 @@ func (a *App) consumeDesktopChallenge(ctx context.Context, s *projectrelease.Ser
 	var now time.Time
 	err := a.db.Row(ctx, `SELECT challenge,public_key,coalesce(review_id::text,''),clock_timestamp()
 		FROM release_desktop_challenges WHERE id=$1 AND project_id=$2 AND plan_id=$3 AND operator_id=$4
-		AND observed_at IS NULL AND expires_at>clock_timestamp() FOR UPDATE`,
+		AND observed_at IS NULL AND expires_at>clock_timestamp() AND (NOT challenge ? 'operation' OR claimed_at IS NOT NULL) FOR UPDATE`,
 		obs.ChallengeID, p.Snapshot.ProjectID, p.ID, actor).Scan(&raw, &der, &review, &now)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, fault.Conflict
@@ -341,7 +380,7 @@ func (a *App) listDesktopSessions(ctx context.Context, s *projectrelease.Service
 			return nil, err
 		}
 	}
-	rows, err := a.db.Rows(ctx, `SELECT challenge,COALESCE(state,CASE WHEN expires_at<=clock_timestamp() THEN 'expired' ELSE 'pending' END),observed_at FROM release_desktop_challenges WHERE project_id=$1 AND plan_id=$2 ORDER BY issued_at DESC,id LIMIT 132`, p.Snapshot.ProjectID, p.ID)
+	rows, err := a.db.Rows(ctx, `SELECT challenge,COALESCE(state,CASE WHEN claimed_at IS NOT NULL AND expires_at<=clock_timestamp() THEN 'unconfirmed' WHEN expires_at<=clock_timestamp() THEN 'expired' WHEN claimed_at IS NOT NULL THEN 'claimed' ELSE 'pending' END),observed_at FROM release_desktop_challenges WHERE project_id=$1 AND plan_id=$2 ORDER BY issued_at DESC,id LIMIT 132`, p.Snapshot.ProjectID, p.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -360,5 +399,5 @@ func (a *App) listDesktopSessions(ctx context.Context, s *projectrelease.Service
 			items = append(items, row)
 		}
 	}
-	return map[string]any{"items": items, "canAuthorize": access.Deploy && !p.ConfigurationChanged && len(allowed) > 0 && len(allowed) == len(p.Snapshot.Targets)}, rows.Err()
+	return map[string]any{"items": items, "supportsDesktopActions": true, "canAuthorize": access.Deploy && !p.ConfigurationChanged && len(allowed) > 0 && len(allowed) == len(p.Snapshot.Targets)}, rows.Err()
 }

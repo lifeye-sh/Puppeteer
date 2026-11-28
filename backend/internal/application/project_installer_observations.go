@@ -337,6 +337,9 @@ func (a *App) routesProjectInstallerObservations(h func(string, func(http.Respon
 				}
 				v.Source = "operator_import"
 				v.Journal = j
+				if e = a.recordDesktopBatchInstaller(c, plan, j, created, v.ID); e != nil {
+					return e
+				}
 				result = v
 				return a.audit.Detail(c, actor.ID, "project.windows-installer.observed", requestID(r), sourceIP(r), map[string]string{"projectId": project, "planId": plan, "assetId": j.AssetID, "observationId": v.ID, "source": v.Source, "previous": previous, "state": j.State})
 			})
