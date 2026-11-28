@@ -17,11 +17,12 @@ test('only a stable visible change after the first frame negotiates another desk
     t.mock.timers.tick(4000);
     assert.deepEqual(requests, []);
     sizes.observe(small);
-    t.mock.timers.tick(600);
+    t.mock.timers.tick(499);
     sizes.observe(large);
-    t.mock.timers.tick(700);
+    t.mock.timers.tick(499);
     sizes.observe({...large});
-    t.mock.timers.tick(300);
+    assert.deepEqual(requests, []);
+    t.mock.timers.tick(1);
     assert.deepEqual(requests, [large]);
     assert.ok(sizes.matches(large));
     sizes.observe(small);
@@ -47,7 +48,7 @@ test('resizes during setup settle at first frame and hidden/restored original si
     const hiddenStart = watchRDPSize(undefined, size => requests.push(size));
     hiddenStart.observe(large);
     hiddenStart.firstFrame();
-    t.mock.timers.tick(1000);
+    t.mock.timers.tick(500);
     assert.deepEqual(requests, [large]);
 });
 

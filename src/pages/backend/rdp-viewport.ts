@@ -14,7 +14,7 @@ export function watchRDPSize(initial: DesktopSize | undefined, resize: (size: De
         clearTimeout(pending);
         const size = visible;
         if (connected && size && !sameSize(initial, size)) {
-            pending = setTimeout(() => resize(size), 1000);
+            pending = setTimeout(() => resize(size), 500);
         }
     }
 
