@@ -2,9 +2,25 @@
 
 Puppeteer 是基于 Go、React 和 PostgreSQL 的远程运维与审计平台，统一管理资产、远程连接、数据库与网站访问、授权审批、录屏审计、备份和部署任务。
 
-[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [发布版本](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12) · [安装说明](docs/ONE-CLICK-INSTALL.md)
+[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [公开镜像版本](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12) · [安装说明](docs/ONE-CLICK-INSTALL.md)
 
-## 当前版本
+## 跨平台发布中心 · beta0.13
+
+beta0.13 源码和本地 Docker 镜像包含三期发布功能，数据库结构版本为 165，能力版本为 135。公开安装器目前使用 beta0.12 镜像。
+
+从 **项目与发布 → 我的项目** 打开项目。在「发布计划」中选定组件、版本和部署环境，创建计划后按部署方式执行。到「发布记录」查看目标资产的结果。首次使用可跟随[四个教学项目](docs/backend/acceptance/PDR-workspace-ux-daily.md)学习如何组合版本、引用项目密钥、做生产审批和追踪回执。
+
+| 任务 | 在计划中可以做什么 |
+| --- | --- |
+| Windows 桌面软件 | 分批发放安装包、查看每台终端的结果，在已授权用户会话中启动应用。[桌面分发](docs/backend/implementation/desktop-distribution-batches.md) |
+| 蓝绿发布 | 分步将请求切到新版，查看健康、错误率和响应时间，超过阈值时将流量切回旧版。[流量切换](docs/backend/implementation/release-traffic.md) |
+| Windows 容器 | 检查主机与镜像是否兼容，按镜像摘要部署，验证健康并回滚。[容器发布](docs/backend/implementation/windows-containers.md) |
+| Kubernetes 多集群 | 查看每个集群的部署结果，单独重试失败目标或还原原镜像。[多集群发布](docs/backend/implementation/kubernetes-releases.md) |
+| 发布故障处理 | 授权 AI 分析指定运行的故障，核实回执或执行获准的恢复动作。超出授权的变更需生成新计划并重新审批。[受控修复](docs/backend/implementation/release-ai-repair.md) |
+
+[beta0.13 发布说明](deploy/production/beta0.13.md) · [本地 Docker 升级与回退验证](docs/backend/acceptance/PDR-phase-three-rollout.md)
+
+## 公开 Docker 镜像
 
 **beta0.12 测试版**，Linux amd64，数据库 schema 110、能力版本 90。server、web、graphics、renderer 四个组件镜像已发布，安装和升级脚本固定各组件摘要。
 
