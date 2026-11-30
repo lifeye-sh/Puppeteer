@@ -24,6 +24,8 @@ Open **项目与发布 → 我的项目** (Projects and releases → My projects
 
 Each Linux amd64 release includes a manifest with pinned digests for the server, web, graphics and renderer images, plus the matching installation and upgrade scripts. Administrators can open **系统运维 → 系统更新** to check the Beta channel and review deployment compatibility. [Public releases and downloads](https://github.com/lifeye-sh/Puppeteer/releases) · [System update guide](docs/SYSTEM-UPDATES.md)
 
+Users running beta0.14 can upgrade to beta0.15. It adds host checks before an upgrade enters the queue, provides a manual upgrade bundle for older Linux hosts, and fixes RDP shared drive registration on affected Docker Compose installations. [beta0.15 release notes and upgrade steps (Chinese)](deploy/production/beta0.15.md)
+
 ## Features
 
 | Area | Capabilities |

@@ -6,7 +6,7 @@
 
 安装预检使用 Docker 守护进程报告的 `OSType`、`NCPU` 和 `MemTotal`，不是当前空闲内存。安装与轻量资源档位的内存下限统一为 **3584 MiB（3.5 GiB，3758096384 字节）**，不再额外扣除内核保留比例；例如 `3822956544` 字节可通过容量检查。此门槛不是完整负载稳定性保证，3.5 GiB 整机验收尚未完成。清理缓存或增加 swap 不会增大 `MemTotal`。可执行 `docker info --format 'OS={{.OSType}} CPUs={{.NCPU}} MemoryBytes={{.MemTotal}}'` 核对；旧版脚本需更新后才使用新门槛。
 
-从发布页选择版本，下载配套安装脚本。脚本按发布清单中固定的摘要安装 server、web、graphics 和 renderer，并安装宿主机部署执行器。beta0.14 面向 Linux amd64，数据库结构版本为 165，能力修订号为 135。已有安装请使用本文的升级入口。[公开发布及脚本](https://github.com/lifeye-sh/Puppeteer/releases) · [beta0.14 更新说明](../deploy/production/beta0.14.md)
+从发布页选择版本，下载配套安装脚本。脚本按发布清单中固定的摘要安装 server、web、graphics 和 renderer，并安装宿主机部署执行器。beta0.15 面向 Linux amd64，数据库结构版本为 165，能力修订号为 135。已有安装请使用本文的升级入口。[公开发布及脚本](https://github.com/lifeye-sh/Puppeteer/releases) · [beta0.15 更新说明](../deploy/production/beta0.15.md)
 
 beta0.11 已接通管理员确认的网页自升级，以及默认关闭的自动准备和维护窗口升级。首次使用需先通过[受管升级脚本](UPGRADE.md)更新到 beta0.11 或后续兼容版本，以同步冻结配置、独立进度入口及宿主机执行器；此后在“系统运维 → 系统更新”预检并确认升级，或由管理员授权明确版本上限和最长 30 天有效期的自动策略。自升级额外要求 Python 3.9+；自动检查本身不会自动安装。维护窗口停机会要求明确确认，失败后暂停自动执行；支持布局、保留策略和恢复说明见[系统更新](SYSTEM-UPDATES.md)。
 
@@ -105,12 +105,12 @@ Docker Hub限流时可先运行`sudo docker login`再通过`puppeteerctl pull`�
 ## 已有安装升级
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lifeye-sh/Puppeteer/main/scripts/upgrade.sh -o upgrade-puppeteer.sh
+curl -fsSLo upgrade-puppeteer.sh https://github.com/lifeye-sh/Puppeteer/releases/download/beta0.15/upgrade-puppeteer.sh
 sudo bash upgrade-puppeteer.sh --check
 sudo bash upgrade-puppeteer.sh
 ```
 
-自定义目录时，两条命令都添加 `--dir /实际安装目录`。升级额外需要 Python 3 和 flock，默认目标由下载的升级脚本指定。要固定到 beta0.14，在预检和正式升级时都添加 `--version beta0.14`。脚本先拉取固定摘要镜像，再暂停应用服务并备份配置、数据库和应用数据，更新后检查健康。已有连接会中断，须安排维护时段并预留备份空间。升级保留密钥、证书、组件停用状态和数据卷。官方图形及 MP4 镜像同步更新，使用自定义镜像的部署需核对兼容性。需要开放数据库代理端口时，使用下方 `--enable-database-proxy`。[版本升级与恢复](UPGRADE.md)
+自定义目录时，两条命令都添加 `--dir /实际安装目录`。beta0.14 用户升级到 beta0.15 时，手动脚本要求 Python 3.6 或更高版本、flock，以及支持 `up --wait-timeout` 的 Docker Compose v2。目标版本由配套脚本指定。若旧网页任务停在 `queued`，请使用[手动升级包和队列检查步骤](../deploy/production/beta0.15.md)。脚本先拉取固定摘要镜像，再暂停应用服务并备份配置、数据库和应用数据，更新后检查健康。已有连接会中断，须安排维护时段并预留备份空间。升级保留密钥、证书、组件停用状态和数据卷。官方图形及 MP4 镜像同步更新，使用自定义镜像的部署需核对兼容性。需要开放数据库代理端口时，使用下方 `--enable-database-proxy`。[版本升级与恢复](UPGRADE.md)
 
 ## 数据库代理配置
 

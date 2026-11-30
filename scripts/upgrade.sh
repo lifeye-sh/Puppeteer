@@ -10,12 +10,12 @@ database_host=
 database_bind=127.0.0.1
 help() {
   cat <<'HELP'
-Usage: sudo bash upgrade.sh [--dir /opt/puppeteer] [--version beta0.11] [--check]
+Usage: sudo bash upgrade.sh [--dir /opt/puppeteer] [--version betaMAJOR.MINOR] [--check]
   --check    Validate deployment and release; do not pull, stop or update services.
   --enable-database-proxy     Add missing MySQL/PostgreSQL listeners and mappings
   --database-proxy-host HOST  Certificate hostname (default: host from HTTPS origin)
   --database-proxy-bind IPV4  Bind for new mappings (default 127.0.0.1); preserves existing mappings
-Requires Linux amd64 with systemd, root, Docker Compose v2, curl, python3, tar and flock.
+Requires Linux amd64 with systemd, root, Docker Compose v2 with --wait-timeout, curl, Python 3.6+, tar and flock.
 Upgrades server/web and packaged graphics/renderer images. Preserves disabled services and custom images.
 A maintenance window is required: connections are closed during backup and upgrade.
 HELP
@@ -38,6 +38,7 @@ done
 [[ $version =~ ^(r17-rc[1-9][0-9]*|beta(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))$ ]] || die 'Version must be an explicit betaMAJOR.MINOR or r17-rcN tag'
 [[ $install_dir == /* && $install_dir != / && -d $install_dir ]] || die 'Existing absolute installation directory required'
 for cmd in docker curl python3 tar flock realpath mktemp grep sha256sum systemctl; do command -v "$cmd" >/dev/null || die "Missing command: $cmd"; done
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 6))' || die 'Manual upgrade requires Python 3.6 or later'
 install_dir=$(realpath -e "$install_dir")
 ctl="$install_dir/puppeteerctl"
 env_file="$install_dir/config/production.env"
@@ -52,7 +53,7 @@ import json, pathlib, re, sys
 p = pathlib.Path(sys.argv[1])
 if p.exists() or p.is_symlink():
     try:
-        value = json.loads(p.read_text())
+        value = json.loads(p.read_text(encoding='utf-8'))
         if (value.get('format') != 1 or value.get('stage') not in ('succeeded', 'prepared', 'rolled_back', 'failed')
                 or not re.fullmatch('[a-f0-9]{64}', value.get('planDigest', ''))
                 or not re.fullmatch('[a-f0-9]{32}', value.get('plan', {}).get('id', ''))
@@ -63,6 +64,8 @@ if p.exists() or p.is_symlink():
 PYUPGRADEGUARD
 unset PUPPETEER_SERVER_IMAGE PUPPETEER_WEB_IMAGE PUPPETEER_GRAPHICS_IMAGE PUPPETEER_RENDERER_IMAGE
 docker compose version >/dev/null
+compose_up_help=$(docker compose up --help)
+[[ $compose_up_help == *--wait-timeout* ]] || die 'Docker Compose up must support --wait-timeout before upgrading'
 "$ctl" config --quiet
 work=$(mktemp -d "$install_dir/.upgrade-XXXXXXXX")
 phase=preflight
@@ -97,7 +100,7 @@ curl --fail --show-error --silent --location --retry 3 --connect-timeout 20 --ma
 python3 - "$work/release.json" "$version" "$env_file" "$work" <<'PY'
 import json, pathlib, re, sys
 manifest, version, env_path, out = sys.argv[1:]
-m=json.loads(pathlib.Path(manifest).read_text())
+m=json.loads(pathlib.Path(manifest).read_text(encoding='utf-8'))
 assert m['product']=='Puppeteer' and m['version']==version and m['platform']=='linux/amd64', 'Unexpected release identity/platform'
 assert isinstance(m['schemaVersion'],int) and m['schemaVersion']>0, 'Missing schema version'
 images={}
@@ -108,7 +111,7 @@ for entry in m['images']:
     assert re.fullmatch(r'cloners/puppeteer-'+component+r'@sha256:[a-f0-9]{64}',ref), 'Untrusted image reference'
     images[component]=ref
 assert {'server','web'} <= set(images), 'Server and web images required'
-text=pathlib.Path(env_path).read_text()
+text=pathlib.Path(env_path).read_text(encoding='utf-8')
 for component,ref in images.items():
     key='PUPPETEER_'+component.upper()+'_IMAGE'
     pattern=r'^'+key+r'=.*$'
@@ -120,7 +123,7 @@ for component,ref in images.items():
             print('Preserving custom '+component+' image; verify compatibility with the target release.')
             continue
     text=re.sub(pattern,key+'='+ref,text,flags=re.M) if matches else text.rstrip()+'\n'+key+'='+ref+'\n'
-pathlib.Path(out,'production.env').write_text(text)
+pathlib.Path(out,'production.env').write_text(text, encoding='utf-8')
 pathlib.Path(out,'images').write_text('\n'.join(images[c] for c in ('server','web','graphics','renderer') if c in images)+'\n')
 pathlib.Path(out,'image-map.json').write_text(json.dumps(images))
 pathlib.Path(out,'schema').write_text(str(m['schemaVersion']))
@@ -159,7 +162,8 @@ def validate_resource_images(model):
         if service not in services:
             raise ValueError('Missing '+service+'; upgrade stopped before downtime')
         ref = services[service].get('image', '')
-        result = subprocess.run(['docker', 'image', 'inspect', ref, '--format', '{{json .Config.Labels}}'], capture_output=True, text=True)
+        result = subprocess.run(['docker', 'image', 'inspect', ref, '--format', '{{json .Config.Labels}}'],
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
         if result.returncode or (json.loads(result.stdout or '{}') or {}).get(label) != 'v1':
             raise ValueError('Runtime configuration requires compatible '+service+' image; upgrade stopped before downtime')
 
@@ -185,10 +189,10 @@ from urllib.parse import urlsplit
 work,ctl,install,host,bind=sys.argv[1:]
 w=pathlib.Path(work); root=pathlib.Path(install)
 ipaddress.IPv4Address(bind)
-model=json.loads((w/'compose.json').read_text()); server=model['services']['server']
+model=json.loads((w/'compose.json').read_text(encoding='utf-8')); server=model['services']['server']
 env=server.get('environment') or {}; ports=server.get('ports') or []
 if not host:
-    text=(w/'production.env').read_text()
+    text=(w/'production.env').read_text(encoding='utf-8')
     origins=re.findall(r'^PUPPETEER_ORIGIN=(.+)$',text,re.M)
     assert len(origins)==1, 'Set --database-proxy-host explicitly'
     host=urlsplit(origins[0].strip().strip('\"\'')).hostname or ''
@@ -208,25 +212,25 @@ for key,port in [('NT_DATABASE_PROXY_ADDR',13306),('NT_POSTGRES_PROXY_ADDR',1543
 print('Database proxy hostname: '+host+'; new mappings bind: '+bind+'; existing mappings are preserved.')
 if missing or add_ports:
     managed=root/'database-proxy-managed.yaml'
-    overlay=json.loads(managed.read_text()) if managed.exists() else {'services':{'server':{}}}
+    overlay=json.loads(managed.read_text(encoding='utf-8')) if managed.exists() else {'services':{'server':{}}}
     target=overlay['services']['server']
     target.setdefault('environment',{}).update(missing)
     target.setdefault('ports',[]).extend(add_ports)
     # Only rewrite the installer-generated exec command, preserving every existing -f.
-    content=pathlib.Path(ctl).read_text(); lines=content.splitlines()
+    content=pathlib.Path(ctl).read_text(encoding='utf-8'); lines=content.splitlines()
     command=[i for i,line in enumerate(lines) if line.startswith('exec docker compose ')]
     assert len(command)==1, 'Unsupported puppeteerctl; no changes applied'
     index=command[0]; tokens=shlex.split(lines[index])
     assert tokens[-1]=='$@', 'Unsupported puppeteerctl argument forwarding'
     if str(managed) not in tokens:
         tokens[-1:-1]=['-f',str(managed)]
-    lines[index]=shlex.join(tokens[:-1])+' "$@"'
-    (w/'puppeteerctl.final').write_text('\n'.join(lines)+'\n')
+    lines[index]=' '.join(shlex.quote(token) for token in tokens[:-1])+' "$@"'
+    (w/'puppeteerctl.final').write_text('\n'.join(lines)+'\n', encoding='utf-8')
     # Use a temporary overlay for preflight; do not touch the live deployment.
     candidate=w/'database-proxy-managed.yaml'; candidate.write_text(json.dumps(overlay,indent=2)+'\n')
     tokens=[str(candidate) if t==str(managed) else t for t in tokens]
-    lines[index]=shlex.join(tokens[:-1])+' "$@"'
-    preview=w/'puppeteerctl'; preview.write_text('\n'.join(lines)+'\n'); preview.chmod(0o700)
+    lines[index]=' '.join(shlex.quote(token) for token in tokens[:-1])+' "$@"'
+    preview=w/'puppeteerctl'; preview.write_text('\n'.join(lines)+'\n', encoding='utf-8'); preview.chmod(0o700)
 print('Existing generated certificates are retained. If their SAN does not cover this host, configure a matching proxy certificate in Platform settings before client access.')
 PYPROXY
   if [[ -f $work/puppeteerctl ]]; then candidate_ctl="$work/puppeteerctl"; fi
@@ -239,7 +243,7 @@ if ((check_only)); then printf 'Configuration preflight passed. Image/resource c
 if [[ -f $install_dir/config/deployd.json ]]; then
   (( ! enable_database_proxy )) || die 'Managed deployments use the proxy deployment page; do not combine with --enable-database-proxy'
   command -v systemctl >/dev/null || die 'systemctl is required for managed deployments'
-  project=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["executor"]["Project"])' "$install_dir/config/deployd.json")
+  project=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["executor"]["Project"])' "$install_dir/config/deployd.json")
   [[ $project =~ ^[a-z][a-z0-9-]{2,40}$ ]] || die 'Invalid managed project'
   deployd_unit="puppeteer-deployd-$project.service"
 fi
@@ -252,13 +256,23 @@ python3 - "$work" "$install_dir" <<'PYRESOURCES'
 import json, pathlib, runpy, sys
 w=pathlib.Path(sys.argv[1]); helper=runpy.run_path(str(w/'update-images.py'))
 managed=pathlib.Path(sys.argv[2])/'compose-managed.json'
-model=json.loads((managed if managed.is_file() else w/'resource-source.json').read_text())
+model=json.loads((managed if managed.is_file() else w/'resource-source.json').read_text(encoding='utf-8'))
 helper['update_images'](model,json.loads((w/'image-map.json').read_text()))
 helper['validate_resource_images'](model)
 PYRESOURCES
 # Schema 110 introduces the canonical application root. Resolve the existing
 # root for backup, and prepare a volume-preserving candidate before downtime.
-appdata_root=$("$ctl" config --format json | python3 -c 'import json,sys,posixpath; m=json.load(sys.stdin); p=m["services"]["server"].get("environment",{}).get("NT_RUNTIME_PROFILE", ""); root=p.removesuffix("/runtime/active.json"); assert p.endswith("/runtime/active.json") and root.startswith("/var/lib/") and root.count("/")==3, "Unknown application data root"; print(root)')
+appdata_root=$(python3 - "$work/resource-source.json" <<'PYDATAROOT'
+import json, sys
+with open(sys.argv[1], encoding='utf-8') as source:
+    profile = json.load(source)["services"]["server"].get("environment", {}).get("NT_RUNTIME_PROFILE", "")
+suffix = "/runtime/active.json"
+root = profile[:-len(suffix)]
+if not profile.endswith(suffix) or not root.startswith("/var/lib/") or root.count("/") != 3:
+    sys.exit("Unknown application data root")
+print(root)
+PYDATAROOT
+)
 if (( $(cat "$work/schema") >= 110 )) && [[ -z $deployd_unit ]]; then
   staged_container=$(docker create "${images[0]}")
   docker cp "$staged_container:/app/deployment/enroll-deployd.py" "$work/enroll-deployd.py" || { docker rm "$staged_container" >/dev/null; die 'Target image lacks path migration helper'; }
@@ -266,7 +280,7 @@ if (( $(cat "$work/schema") >= 110 )) && [[ -z $deployd_unit ]]; then
   PUPPETEER_SERVER_IMAGE="${images[0]}" PUPPETEER_WEB_IMAGE="${images[1]}" "$candidate_ctl" config --format json > "$work/runtime-source.json"
   python3 - "$work" "$install_dir" <<'PYROOT'
 import json,pathlib,runpy,shlex,sys
-work,root=map(pathlib.Path,sys.argv[1:]); model=json.loads((work/'runtime-source.json').read_text())
+work,root=map(pathlib.Path,sys.argv[1:]); model=json.loads((work/'runtime-source.json').read_text(encoding='utf-8'))
 runpy.run_path(str(work/'enroll-deployd.py'))['migrate_application_paths'](model)
 runpy.run_path(str(work/'update-images.py'))['update_images'](model,json.loads((work/'image-map.json').read_text()))
 def escape(v):
@@ -276,7 +290,7 @@ def escape(v):
  return v
 (work/'compose-runtime.json').write_text(json.dumps(escape(model)))
 command=['docker','compose','--project-directory',str(root),'--project-name',model['name'],'-f',str(root/'compose-runtime.json')]
-(work/'puppeteerctl.runtime').write_text('#!/usr/bin/env bash\nset -euo pipefail\nexec '+shlex.join(command)+' "$@"\n')
+(work/'puppeteerctl.runtime').write_text('#!/usr/bin/env bash\nset -euo pipefail\nexec '+' '.join(shlex.quote(token) for token in command)+' "$@"\n', encoding='utf-8')
 PYROOT
   docker compose --project-directory "$install_dir" -f "$work/compose-runtime.json" config --quiet
 fi
@@ -297,7 +311,7 @@ if [[ -n $deployd_unit ]]; then
   python3 - "$install_dir/compose-managed.json" "$work/compose-managed.json" "${images[0]}" "${images[1]}" "$work/enroll-deployd.py" "$work" <<'PYMANAGED'
 import json, pathlib, sys, runpy
 source, target, server, web, helper, work = sys.argv[1:]
-model = json.loads(pathlib.Path(source).read_text())
+model = json.loads(pathlib.Path(source).read_text(encoding='utf-8'))
 model['services']['server']['image'] = server
 model['services']['web']['image'] = web
 runpy.run_path(str(pathlib.Path(work,'update-images.py')))['update_images'](model,json.loads(pathlib.Path(work,'image-map.json').read_text()))

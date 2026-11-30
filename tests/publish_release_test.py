@@ -7,6 +7,7 @@ import io
 import json
 from pathlib import Path
 import tempfile
+import tarfile
 import unittest
 from unittest.mock import patch
 
@@ -140,6 +141,30 @@ class ReleaseTests(unittest.TestCase):
             with self.subTest(outputs=outputs), patch.object(m, 'run', side_effect=outputs), self.assertRaisesRegex(RuntimeError, message):
                 self.p.agent_assets()
 
+    def test_manual_package_can_be_verified_and_reproduced(self):
+        scripts = self.p.tree / 'scripts'
+        scripts.mkdir(parents=True)
+        (scripts / 'upgrade.sh').write_text('version=' + self.args.version + '\n', encoding='utf-8')
+        (scripts / 'manual-upgrade-README.txt').write_text('@MIN_SOURCE@ -> @VERSION@\n', encoding='utf-8')
+        tool = 'puppeteer-upgrade-queue'
+        (self.p.work / tool).write_bytes(b'\x7fELF\x02\x01' + bytes(12) + b'\x3e\x00')
+        with patch.object(self.p, 'go') as build:
+            assets = dict(self.p.manual_assets())
+            self.assertEqual(assets, dict(self.p.manual_assets()))
+            self.assertIn('./cmd/' + tool, build.call_args.args[0])
+        base = 'puppeteer-' + self.args.version + '-manual'
+        name = base + '-linux-amd64.tar.gz'
+        self.assertEqual(assets[name + '.sha256'], (hashlib.sha256(assets[name]).hexdigest() + '  ' + name + '\n').encode())
+        with tarfile.open(fileobj=io.BytesIO(assets[name]), mode='r:gz') as bundle:
+            files = {m.name.removeprefix(base + '/'): bundle.extractfile(m).read() for m in bundle.getmembers()}
+            self.assertEqual(set(files), {tool, 'README.txt', 'upgrade-puppeteer.sh', 'SHA256SUMS'})
+            self.assertEqual(bundle.getmember(base + '/' + tool).mode, 0o755)
+            self.assertIn(self.args.min_source + ' -> ' + self.args.version, files['README.txt'].decode())
+            for line in files['SHA256SUMS'].decode().splitlines():
+                digest, path = line.split('  ')
+                self.assertEqual(digest, hashlib.sha256(files[path]).hexdigest())
+        self.assertTrue((self.p.work / name).read_bytes() == assets[name])
+
     def test_release_resumes_asset_upload_and_checks_remote_length_and_digest(self):
         version = self.args.version
         self.p.state['releaseCommit'] = 'release-commit'
@@ -161,10 +186,12 @@ class ReleaseTests(unittest.TestCase):
             remote[name] = asset
             return json.dumps(asset).encode()
         binary = 'nt-agent-linux-amd64'
-        with patch.object(self.p, 'api', side_effect=api), patch.object(self.p, 'agent_assets', return_value=[(binary, b'agent'), (binary + '.sha256', b'hash')]), patch.object(m, 'request', side_effect=upload) as post:
+        kit = 'puppeteer-' + version + '-manual-linux-amd64.tar.gz'
+        with patch.object(self.p, 'api', side_effect=api), patch.object(self.p, 'agent_assets', return_value=[(binary, b'agent'), (binary + '.sha256', b'hash')]), patch.object(self.p, 'manual_assets', return_value=[(kit, b'kit'), (kit + '.sha256', b'hash')]), patch.object(m, 'request', side_effect=upload) as post:
             self.p.release()
-            self.assertEqual(len(remote), 5)
+            self.assertEqual(len(remote), 7)
             self.assertIn(binary + '.sha256', remote)
+            self.assertIn(kit + '.sha256', remote)
             del remote[binary]
             post.reset_mock()
             self.p.release()

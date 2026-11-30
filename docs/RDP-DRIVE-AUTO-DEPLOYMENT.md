@@ -36,6 +36,29 @@
 
 实际部署会通过已挂载的 FUSE 路径读写一个 root 专用、最多 64 字节、仅驻内存的诊断 inode，并校验随机内容、清空后关闭。UID 1000 的 guacd 及普通用户无法访问此诊断项；它不创建用户、会话或用户文件，也不绕过用户数据的 ACL。该测试证明挂载读写可用，不代表某台 Windows、某个用户或目标资产已经获得 MyZone 权限。真实用户文件仍经过原有会话、ACL、读写策略、许可和配额检查。
 
+## 页面显示“共享盘配方未接管”
+
+部署执行器已经能识别图形服务，但未读到有效的共享盘登记记录。这一步发生在 FUSE 宿主设备和实际挂载检查之前。可在出错的 Linux 主机上运行以下只读检查；使用自定义安装目录时，替换 `/opt/puppeteer`。
+
+```bash
+docker compose version
+sudo /opt/puppeteer/puppeteerctl --profile '*' config --format json | python3 -c '
+import json, sys
+m = json.load(sys.stdin)
+g = m.get("services", {}).get("guacd", {})
+d = g.get("devices") or []
+r = m.get("x-puppeteer-drive") or {}
+print("graphics_registered =", (m.get("x-puppeteer-graphics") or {}).get("version") == 1)
+print("drive_registered =", r.get("version") == 1 and isinstance(r.get("recipe"), dict))
+print("guacd_present =", bool(g), "device_types =", [type(v).__name__ for v in d])
+print("fuse_declared =", any((v.split(":")[0] if isinstance(v, str) else v.get("source") if isinstance(v, dict) else None) == "/dev/fuse" for v in d))
+'
+```
+
+- `graphics_registered = True`、`drive_registered = False` 且设备类型为 `str` 时，需要核对 Compose 的设备表示。beta0.14 登记程序会跳过用短字符串表示的标准 `/dev/fuse`。升级至 beta0.15、同步宿主机执行器后，可重新检查共享盘配方。[beta0.15 升级步骤](../deploy/production/beta0.15.md)
+- 设备列表为空时，请核对是否原本停用了共享盘、是否使用核心安装或自定义图形服务。恢复登记需要可核实的原始配方，保留原来的启停状态。
+- 两项登记均为 `True` 时，请核对部署执行器实际使用的 Compose 文件是否与安装目录的 `puppeteerctl` 一致。
+
 ## 安装、升级与边界
 
 - 新安装在首次启动前识别 AppArmor，校验随版本发布的固定策略摘要，自动加载 `/etc/apparmor.d/puppeteer-rdp-storage-<项目名>` 并配置图形服务。

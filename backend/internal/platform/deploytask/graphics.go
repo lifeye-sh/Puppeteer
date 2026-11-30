@@ -134,21 +134,14 @@ func checkGraphicsDevices(raw []byte) error {
 	if json.Unmarshal(raw, &model) != nil {
 		return errors.New("图形部署配置无法解析")
 	}
-	var devices []struct {
-		Source string `json:"source"`
+	devices, err := fuseDevices(model.Services["guacd"]["devices"])
+	if err != nil {
+		return err
 	}
-	if value := model.Services["guacd"]["devices"]; value != nil {
-		if json.Unmarshal(value, &devices) != nil {
-			return errors.New("图形设备挂载格式无效")
-		}
-		for _, d := range devices {
-			if d.Source != "/dev/fuse" {
-				return errors.New("图形组件包含不支持自动检查的设备")
-			}
-			info, err := os.Stat(d.Source)
-			if err != nil || info.Mode()&os.ModeDevice == 0 {
-				return errors.New("图形组件已配置共享盘，但宿主 /dev/fuse 不可用")
-			}
+	if devices != nil {
+		info, err := os.Stat(fuseDevice)
+		if err != nil || info.Mode()&os.ModeCharDevice == 0 {
+			return errors.New("图形组件已配置共享盘，但宿主 /dev/fuse 不可用")
 		}
 	}
 	return nil

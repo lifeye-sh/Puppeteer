@@ -24,6 +24,8 @@ Puppeteer 是基于 Go、React 和 PostgreSQL 的远程运维与审计平台，�
 
 平台提供 Linux amd64 的 server、web、graphics 和 renderer 四个组件镜像。打开所需版本的发布页，在附件中下载固定镜像摘要清单和配套安装、升级脚本。已有部署的管理员可以在「系统运维 → 系统更新」检查 Beta 渠道并查看适用条件。[公开版本及附件](https://github.com/lifeye-sh/Puppeteer/releases) · [系统更新说明](docs/SYSTEM-UPDATES.md)
 
+beta0.15 面向已安装 beta0.14 的用户，增加宿主机升级预检和旧版 Linux 手动升级包，并修复部分 Docker Compose 部署的 RDP 共享盘登记。[beta0.15 更新说明及操作步骤](deploy/production/beta0.15.md)
+
 ## 主要功能
 
 | 功能 | 内容 |

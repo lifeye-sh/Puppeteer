@@ -12,10 +12,41 @@ import (
 
 const driveHelperTarget = "/usr/local/bin/puppeteer-drive"
 const driveStorageTarget = "/var/lib/puppeteer/storage"
+const fuseDevice = "/dev/fuse"
 
 type driveEnrollment struct {
 	Version int                        `json:"version"`
 	Recipe  map[string]json.RawMessage `json:"recipe"`
+}
+
+// Old Compose versions emit device strings and cannot reload the newer mapping form.
+// Return a validated device list in the same form; an absent or empty list means disabled.
+func fuseDevices(raw json.RawMessage) (json.RawMessage, error) {
+	if raw == nil {
+		return nil, nil
+	}
+	var devices []any
+	if err := json.Unmarshal(raw, &devices); err != nil || devices == nil || len(devices) > 1 {
+		return nil, errors.New("共享盘仅支持一个 /dev/fuse 设备")
+	}
+	if len(devices) == 0 {
+		return nil, nil
+	}
+	switch device := devices[0].(type) {
+	case string:
+		switch device {
+		case fuseDevice, fuseDevice + ":" + fuseDevice, fuseDevice + ":" + fuseDevice + ":rwm":
+			return json.Marshal(devices)
+		}
+	case map[string]any:
+		if device["source"] == fuseDevice && device["target"] == fuseDevice {
+			mode, explicit := device["permissions"]
+			if (!explicit && len(device) == 2) || (mode == "rwm" && len(device) == 3) {
+				return json.Marshal(devices)
+			}
+		}
+	}
+	return nil, errors.New("共享盘仅支持 /dev/fuse 映射到同一路径并使用默认 rwm 权限")
 }
 
 func driveDesired(raw []byte) bool {
@@ -42,14 +73,19 @@ func planDrive(raw []byte, r Request, helper, profile string) (ComposePlan, erro
 	var enrollment driveEnrollment
 	json.Unmarshal(base.Document, &doc)
 	json.Unmarshal(base.Document, &m)
+	if doc["x-puppeteer-drive"] == nil {
+		return ComposePlan{}, errors.New("共享盘配方未接管。请核对部署执行器使用的 Compose 配置中是否已登记 RDP 共享盘，以及图形服务是否使用标准 /dev/fuse 设备和共享存储卷。")
+	}
 	if json.Unmarshal(doc["x-puppeteer-drive"], &enrollment) != nil || enrollment.Version != 1 || enrollment.Recipe == nil {
-		return ComposePlan{}, errors.New("共享盘配方未接管；需使用匹配的安装升级版本")
+		return ComposePlan{}, errors.New("共享盘部署记录无效，请核对已登记的配方及其版本")
 	}
 	recipe := enrollment.Recipe
-	var devices []struct{ Source, Target string }
-	json.Unmarshal(recipe["devices"], &devices)
-	if len(devices) != 1 || devices[0].Source != "/dev/fuse" || devices[0].Target != "/dev/fuse" {
-		return ComposePlan{}, errors.New("共享盘仅允许 /dev/fuse 设备")
+	devices, err := fuseDevices(recipe["devices"])
+	if err != nil {
+		return ComposePlan{}, err
+	}
+	if devices == nil {
+		return ComposePlan{}, errors.New("共享盘配方缺少 /dev/fuse 设备")
 	}
 	var mounts []struct {
 		Type, Source, Target string
@@ -108,12 +144,8 @@ func planDrive(raw []byte, r Request, helper, profile string) (ComposePlan, erro
 			return ComposePlan{}, errors.New("图形容器存在未接管挂载，拒绝替换")
 		}
 	}
-	var currentDevices []struct{ Source, Target string }
-	json.Unmarshal(m.Services["guacd"]["devices"], &currentDevices)
-	for _, v := range currentDevices {
-		if v.Source != "/dev/fuse" || v.Target != "/dev/fuse" {
-			return ComposePlan{}, errors.New("图形容器存在未接管设备")
-		}
+	if _, err := fuseDevices(m.Services["guacd"]["devices"]); err != nil {
+		return ComposePlan{}, err
 	}
 	var currentCaps []string
 	json.Unmarshal(m.Services["guacd"]["cap_add"], &currentCaps)
@@ -154,7 +186,7 @@ func planDrive(raw []byte, r Request, helper, profile string) (ComposePlan, erro
 				delete(g, key)
 			}
 		}
-		set("devices", []any{map[string]any{"source": "/dev/fuse", "target": "/dev/fuse", "permissions": "rwm"}})
+		g["devices"] = devices
 		set("cap_add", []string{"SYS_ADMIN", "SETUID", "SETGID", "DAC_OVERRIDE"})
 		set("user", "0:0")
 		set("entrypoint", []string{driveHelperTarget, "rdp-storage"})

@@ -2,28 +2,32 @@
 
 > beta0.11 新增系统更新中心、网页自升级及维护窗口自动升级，保留恢复密钥管理和批量授权，并包含资源档位、流式 MP4、按需渲染、转换质量、数据库预算及空闲退避，详见 [资源优化与运行方式](RESOURCE-OPTIMIZATION.md)。安装和升级使用同版本服务端、前端、渲染器及执行器；第二轮 10 小时稳定性复测尚未完成。
 
-适用于 `scripts/install.sh` 创建的 Linux amd64 部署。默认安装目录为 `/opt/puppeteer`，原有 `puppeteerctl` 会沿用项目名和 Compose 叠加文件。从发布页下载目标版本的升级脚本，默认使用该版的镜像摘要清单。beta0.14 将 beta0.12 的数据库结构从 110 迁移到 165，系统能力修订号从 90 升至 135。[公开发布及脚本](https://github.com/lifeye-sh/Puppeteer/releases) · [beta0.14 更新说明](../deploy/production/beta0.14.md)
+适用于 `scripts/install.sh` 创建的 Linux amd64 部署。默认安装目录为 `/opt/puppeteer`，原有 `puppeteerctl` 会沿用项目名和 Compose 叠加文件。beta0.14 升级到 beta0.15 时，数据库 schema 均为 165，系统能力修订号均为 135。仍需维护窗口和配套备份。beta0.12 的部署可先按 beta0.14 的说明完成 schema 110 到 165 的迁移，再升级到 beta0.15。[beta0.15 更新说明](../deploy/production/beta0.15.md) · [beta0.14 更新说明](../deploy/production/beta0.14.md)
 
-beta0.12 的管理员可在「系统运维 → 系统更新」选择 Beta 渠道并检查更新。在维护窗口自动执行此次升级，还需在授权中明确允许数据库结构变化。手工确认升级时，请先查看预检结果并留出备份和停机时间。beta0.14 部署完成后，用户刷新浏览器即可使用新版工作台。
+在「系统运维 → 系统更新」选择 Beta 渠道并启用自动检查，可收到新版提醒。beta0.14 及更早的执行器启动网页升级时使用旧预检。在 Python 3.6 或无法按升级要求启动临时服务的宿主机上，使用手动升级包安装新版执行器，新版的启动能力预检从下一次网页提交生效。
 
 ## 执行
 
+从[目标版本发布页](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.15)下载 `puppeteer-beta0.15-manual-linux-amd64.tar.gz` 及同名 `.sha256` 文件，放在仅管理员可写的目录中。在宿主机独立终端依次执行：
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/lifeye-sh/Puppeteer/main/scripts/upgrade.sh -o upgrade-puppeteer.sh
-# 预检查：不会拉取镜像、暂停或更新服务
-sudo bash upgrade-puppeteer.sh --check
-# 升级，期间现有连接会断开
-sudo bash upgrade-puppeteer.sh
+sha256sum -c puppeteer-beta0.15-manual-linux-amd64.tar.gz.sha256
+tar -xzf puppeteer-beta0.15-manual-linux-amd64.tar.gz
+cd puppeteer-beta0.15-manual
+sha256sum -c SHA256SUMS
+sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.15 --check
 ```
+
+检查通过后，在维护窗口执行 `sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.15`。如提示已有任务或恢复待处理，先按下文核对记录。发布页同时提供独立的 `upgrade-puppeteer.sh`。
 
 自定义安装目录或显式指定已发布版本：
 
 ```bash
-sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.14 --check
-sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.14
+sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.15 --check
+sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.15
 ```
 
-依赖 Docker Compose v2、curl、Python 3、tar、flock 和常用 Linux 工具，需要 root。目标版本必须提供 `deploy/production/dockerhub-版本.json` 清单。当前脚本支持 beta主版本.次版本（如 beta0.11）及历史 r17-rcN 版本，不支持降低数据库 schema 版本；不适用于无法识别布局的手工安装或开发 Compose 部署。
+手动升级需要 root、systemd、支持 `--wait-timeout` 的 Docker Compose v2、curl、Python 3.6 或更高版本、tar、flock 和常用 Linux 工具。脚本从目标标签读取 `deploy/production/dockerhub-版本.json` 清单，按摘要下载镜像。当前脚本支持 beta主版本.次版本（如 beta0.15）及历史 r17-rcN 版本，拒绝降低数据库 schema 版本或处理无法识别的安装布局。
 
 历史 rc11 安装可通过升级脚本接入部署执行器。r17-rc12 是源码标签，没有配套镜像清单。已迁移至 schema 110 或更高版本的数据库不能直接切回 rc11。
 
@@ -56,6 +60,28 @@ sudo bash upgrade-puppeteer.sh --enable-database-proxy --database-proxy-bind 0.0
 为数据库和应用文件的备份预留足够磁盘空间。此脚本从原运行时配置识别应用数据根目录并在原位置备份，避免目录改名后备份空目录；外部对象存储、独立数据库写入者或其他节点需要单独协调停写和备份。密钥备份必须与数据库备份一起妥善保管。
 
 ## 失败处理
+
+### 网页任务停留在 queued，准备改走手动升级
+
+如果旧版 systemd 在测试临时服务时返回 `Unknown assignment Restart=on-failure`，网页升级器无法用所需属性创建服务。普通部署执行器仍可显示为运行中。已提交的任务会保留，手动升级脚本会在停机前检查这条记录。
+
+Linux amd64 手动升级兼容包提供 `puppeteer-upgrade-queue` 和兼容 Python 3.6 的脚本。拿到兼容包后，先核对整包 SHA-256，再从解压目录运行以下命令。GitHub beta0.14 原版 Release 的附件中没有这个队列工具。
+
+```bash
+sudo ./puppeteer-upgrade-queue --dir /opt/puppeteer
+```
+
+如决定取消查询结果中的原任务，核对 `source`、`target` 和 `task` 后，将该 ID 作为 `--task` 传给 `--cancel-queued`。工具在原升级锁内复核签名计划、目标版本、初始排队事件和任务目录。成功时沿用既有终态 `failed` 并记录人工取消原因。自动维护窗口任务、准备任务、有开工痕迹的升级及恢复事务需要按各自状态处理。
+
+```bash
+read -r -p '输入原任务 ID：' task
+read -r -p '输入原任务的目标版本：' target
+sudo ./puppeteer-upgrade-queue --dir /opt/puppeteer --cancel-queued --task "$task" --target "$target"
+```
+
+取消成功后执行包内升级脚本的 `--check`，通过后在维护窗口执行实际升级。
+
+### 核对升级记录与备份
 
 beta0.11 的自升级机制会在 `config/upgrade-state/upgrade.json` 留下持久化任务记录。新版手动脚本在拉取或停机前检查该记录：存在未完成升级、恢复或损坏记录时退出，不能通过重新运行脚本绕过。先核验对应任务及备份恢复状态，再处理记录；不要直接删除记录后启动旧镜像。配置备份排除升级事务目录及运行时 socket 目录，这些宿主机状态不会随应用配置回退。该机制从 beta0.11 开始提供，操作边界见[系统更新说明](SYSTEM-UPDATES.md)。
 

@@ -332,7 +332,11 @@ func (a *App) registerSystemUpdates(h func(string, func(http.ResponseWriter, *ht
 			}
 			_, body, e := a.updateCall(r.Context(), "POST", "/v1/updates/preflight", map[string]any{"id": requestID, "version": in.Version, "actor": u.ID, "envelope": envelope})
 			if e != nil {
-				add("host_preflight", false, e.Error())
+				message := "宿主机预检失败，请检查部署执行器状态"
+				if public, ok := e.(*apiError); ok {
+					message = public.message
+				}
+				add("host_preflight", false, message)
 				passed = false
 			} else {
 				if json.Unmarshal(body, &preview) != nil {
@@ -342,7 +346,11 @@ func (a *App) registerSystemUpdates(h func(string, func(http.ResponseWriter, *ht
 				add("host_preflight", passed, "宿主机升级能力、当前版本、管理员权限和任务排空条件")
 			}
 		}
-		writeJSON(w, 200, map[string]any{"id": requestID, "version": in.Version, "passed": passed, "scope": "submission", "checks": checks, "layoutDigest": preview.LayoutDigest, "generation": preview.Generation, "automaticInstall": false, "notice": "提交后先准备镜像和检查空间，通过后停止会话并制作配套备份；备份验证通过才切换版本"})
+		notice := "请先处理未通过的检查项，再重新预检。"
+		if passed {
+			notice = "提交后先准备镜像和检查空间，通过后停止会话并制作配套备份；备份验证通过才切换版本"
+		}
+		writeJSON(w, 200, map[string]any{"id": requestID, "version": in.Version, "passed": passed, "scope": "submission", "checks": checks, "layoutDigest": preview.LayoutDigest, "generation": preview.Generation, "automaticInstall": false, "notice": notice})
 		return nil
 	})
 }

@@ -45,6 +45,7 @@ export default function BackendSystemUpdates(){
  };
  if(!allowed)return <Alert type="warning" title="仅平台管理员可管理系统更新"/>;
  const data=status.data,updates=data?.updates,host=inventory.data?.inventory;
+ const preflightRelease=updates?.releases?.find(r=>r.version===preflight?.version);
  return <Space orientation="vertical" size="middle" style={{width:'100%'}}>
   <Space wrap><Typography.Title level={3} style={{margin:0}}>系统更新</Typography.Title><Button type="primary" loading={busy==='check'} disabled={!!busy||upgrading} onClick={()=>void run('check',async()=>{setPreflight(undefined);try{await requests.post('/admin/updates/check',{},opts)}finally{await status.refetch()}})}>检查更新</Button><Button disabled={!!busy} onClick={()=>void run('refresh',async()=>{upgrade.refresh();await Promise.all([status.refetch(),inventory.refetch()]);setPreflight(undefined)})}>刷新状态</Button></Space>
   {(error||status.error)&&<Alert type="error" showIcon title={error||status.error?.message}/>}
@@ -85,7 +86,7 @@ export default function BackendSystemUpdates(){
    ]}/>
    {preflight&&<Card size="small" title={`${preflight.version} · ${preflight.passed?'预检通过':'尚不满足自动升级条件'}`}><Table rowKey="key" size="small" pagination={false} dataSource={preflight.checks} columns={[
     {title:'检查项',render:(_,c)=>stages[c.key]??c.key.replace('service_','组件 ')},{title:'结果',render:(_,c)=><Tag color={c.passed?'green':'orange'}>{c.passed?'通过':'未通过'}</Tag>},{title:'说明',dataIndex:'reason'},
-   ]}/><Typography.Paragraph style={{marginTop:12}}>{preflight.notice}</Typography.Paragraph><Button type="primary" disabled={!preflight.passed||!!busy||upgrading} onClick={()=>{proof.resetFields();setError('');setConfirming(true)}}>确认升级到 {preflight.version}</Button></Card>}
+   ]}/><Typography.Paragraph style={{marginTop:12}}>{preflight.notice}{!preflight.passed&&preflightRelease&&<> <a href={preflightRelease.notesUrl} target="_blank" rel="noopener noreferrer">查看 {preflightRelease.version} 的升级说明与发布附件</a></>}</Typography.Paragraph><Button type="primary" disabled={!preflight.passed||!!busy||upgrading} onClick={()=>{proof.resetFields();setError('');setConfirming(true)}}>确认升级到 {preflight.version}</Button></Card>}
   </Card>
   <BackendUpdateAutomation disabled={upgrading||!!busy} mfa={account.mfaEnabled} releases={updates?.releases??[]}/>
   <Card title="检查历史"><Table<History> size="small" rowKey={(v,i)=>`${v.at}-${i}`} dataSource={updates?.history??[]} pagination={{pageSize:5}} columns={[

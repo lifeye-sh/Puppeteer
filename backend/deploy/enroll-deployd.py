@@ -167,8 +167,12 @@ def enroll_drive(model):
     env = service.get("environment", {})
     devices = service.get("devices", [])
     volumes = service.get("volumes", [])
-    if (service.get("privileged") or len(devices) != 1 or not isinstance(devices[0], dict) or devices[0].get("source") != "/dev/fuse"
-            or len(volumes) != 1 or not isinstance(volumes[0], dict) or volumes[0].get("type") != "volume"
+    # Older Compose v2 retains the short form in config --format json.
+    fuse = {"source": "/dev/fuse", "target": "/dev/fuse"}
+    supported_devices = (["/dev/fuse"], ["/dev/fuse:/dev/fuse"], ["/dev/fuse:/dev/fuse:rwm"],
+                         [fuse], [{**fuse, "permissions": "rwm"}])
+    if (service.get("privileged") or devices not in supported_devices
+            or not isinstance(volumes, list) or len(volumes) != 1 or not isinstance(volumes[0], dict) or volumes[0].get("type") != "volume"
             or volumes[0].get("target") != "/var/lib/puppeteer/storage" or not volumes[0].get("read_only")
             or env.get("NT_STORAGE_PROFILE") != "/var/lib/puppeteer/storage/active.json"):
         return model

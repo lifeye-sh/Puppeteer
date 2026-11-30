@@ -71,10 +71,42 @@ class GraphicsEnrollmentTests(unittest.TestCase):
         self.assertNotIn('x-puppeteer-graphics',enroll.enroll_graphics(model))
 
 class DriveEnrollmentTests(unittest.TestCase):
+    def model(self, devices):
+        model = GraphicsEnrollmentTests().model()
+        model['services']['guacd'].update({
+            'devices': devices,
+            'volumes': [{'type': 'volume', 'source': 'storageconfig', 'target': '/var/lib/puppeteer/storage', 'read_only': True}],
+            'environment': {'NT_STORAGE_PROFILE': '/var/lib/puppeteer/storage/active.json'},
+        })
+        return model
+
+    def test_short_and_long_fuse_forms_survive_initial_and_repeat_enrollment(self):
+        fuse = {'source': '/dev/fuse', 'target': '/dev/fuse'}
+        for device in ('/dev/fuse', '/dev/fuse:/dev/fuse', '/dev/fuse:/dev/fuse:rwm', fuse, {**fuse, 'permissions': 'rwm'}):
+            with self.subTest(device=device):
+                model = self.model([device])
+                enroll.enroll_graphics(model)
+                self.assertEqual(model['x-puppeteer-drive']['recipe']['devices'], [device])
+                # A deployment enrolled by an earlier release may have only graphics metadata.
+                del model['x-puppeteer-drive']
+                model['x-puppeteer-graphics']['driveEnabled'] = 'false'
+                enroll.enroll_graphics(model)
+                self.assertEqual(model['x-puppeteer-drive']['recipe']['devices'], [device])
+                self.assertEqual(model['x-puppeteer-graphics']['driveEnabled'], 'false')
+
+    def test_custom_devices_are_not_adopted(self):
+        fuse = {'source': '/dev/fuse', 'target': '/dev/fuse'}
+        for devices in ([], None, ['/dev/sda:/dev/fuse'], ['/dev/fuse:/dev/other'], ['/dev/fuse:/dev/fuse:r'],
+                        ['/dev/fuse:/dev/fuse:rwm:extra'], ['/dev/fuse', '/dev/other'],
+                        [{**fuse, 'target': '/dev/other'}], [{**fuse, 'permissions': 'r'}], [{**fuse, 'custom': True}]):
+            with self.subTest(devices=devices):
+                model = self.model(devices)
+                enroll.enroll_graphics(model)
+                self.assertNotIn('x-puppeteer-drive', model)
+                self.assertEqual(model['services']['guacd']['devices'], devices)
+
     def test_adoption_and_disabled_upgrade_preserve_recipe(self):
-        model=GraphicsEnrollmentTests().model()
-        g=model['services']['guacd']
-        g.update({'devices':[{'source':'/dev/fuse','target':'/dev/fuse'}], 'volumes':[{'type':'volume','source':'storageconfig','target':'/var/lib/puppeteer/storage','read_only':True}], 'environment':{'NT_STORAGE_PROFILE':'/var/lib/puppeteer/storage/active.json'}})
+        model = self.model([{'source': '/dev/fuse', 'target': '/dev/fuse'}])
         enroll.enroll_graphics(model)
         self.assertEqual(model['x-puppeteer-drive']['version'],1)
         saved=__import__('json').dumps(model['x-puppeteer-drive'],sort_keys=True)

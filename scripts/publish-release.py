@@ -2,7 +2,9 @@
 import argparse
 import base64
 import contextlib
+import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -10,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tarfile
 import urllib.error
 import urllib.request
 
@@ -254,6 +257,39 @@ class Publisher:
         checksum = hashlib.sha256(content).hexdigest() + '  ' + name + '\n'
         return [(name, content), (name + '.sha256', checksum.encode('ascii'))]
 
+    def manual_assets(self):
+        version = self.args.version
+        base = 'puppeteer-' + version + '-manual'
+        name = base + '-linux-amd64.tar.gz'
+        tool = 'puppeteer-upgrade-queue'
+        self.go(['build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w -buildid=', '-o', '/release/' + tool,
+                 './cmd/' + tool])
+        binary = (self.work / tool).read_bytes()
+        # ELF64, little-endian, x86-64. Refuse to ship a binary for the build host.
+        require(binary[:6] == b'\x7fELF\x02\x01' and binary[18:20] == b'\x3e\x00', 'Invalid Linux amd64 queue tool')
+        script = (self.tree / 'scripts/upgrade.sh').read_text(encoding='utf-8')
+        require(re.search(r'^version=' + re.escape(version) + r'$', script, re.M), 'Manual upgrade script version differs')
+        instructions = (self.tree / 'scripts/manual-upgrade-README.txt').read_text(encoding='utf-8')
+        instructions = instructions.replace('@VERSION@', version).replace('@MIN_SOURCE@', self.args.min_source)
+        files = {'README.txt': instructions.encode('utf-8'), 'upgrade-puppeteer.sh': script.encode('utf-8'), tool: binary}
+        sums = ''.join(hashlib.sha256(data).hexdigest() + '  ' + path + '\n' for path, data in files.items())
+        files['SHA256SUMS'] = sums.encode('ascii')
+        archive = io.BytesIO()
+        # Fixed file order, ownership, modes and timestamps make retries byte-identical.
+        with gzip.GzipFile(fileobj=archive, mode='wb', mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode='w', format=tarfile.USTAR_FORMAT) as bundle:
+                for path, data in files.items():
+                    entry = tarfile.TarInfo(base + '/' + path)
+                    entry.size = len(data)
+                    entry.mode = 0o755 if path in (tool, 'upgrade-puppeteer.sh') else 0o644
+                    bundle.addfile(entry, io.BytesIO(data))
+        content = archive.getvalue()
+        checksum = (hashlib.sha256(content).hexdigest() + '  ' + name + '\n').encode('ascii')
+        assets = [(name, content), (name + '.sha256', checksum)]
+        for path, data in assets:
+            (self.work / path).write_bytes(data)
+        return assets
+
     def release(self):
         v = self.args.version
         body = (self.tree / ('deploy/production/' + v + '.md')).read_text(encoding='utf-8')
@@ -263,6 +299,7 @@ class Publisher:
             ('dockerhub-' + v + '.json', 'deploy/production/dockerhub-' + v + '.json'),
             ('install-puppeteer.sh', 'scripts/install.sh'), ('upgrade-puppeteer.sh', 'scripts/upgrade.sh')]]
         assets.extend(self.agent_assets())
+        assets.extend(self.manual_assets())
         release = self.api('/releases/tags/' + v, missing=True)
         if release is None:
             release = self.api('/releases', dict(tag_name=v, target_commitish=self.state['releaseCommit'], name='Puppeteer ' + v, body=body, prerelease=True, draft=False, make_latest='false'))

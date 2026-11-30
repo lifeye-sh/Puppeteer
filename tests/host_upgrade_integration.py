@@ -81,8 +81,6 @@ def build_fixtures():
     (WORK / 'trust.go').write_text('package systemupdate\nimport("crypto/ed25519";"encoding/base64")\n'
         'func TrustedKeys()map[string]ed25519.PublicKey{b,_:=base64.StdEncoding.DecodeString(' + json.dumps(pub) +
         ');return map[string]ed25519.PublicKey{' + json.dumps(key_id) + ':b}}\n', encoding='utf-8')
-    target_version = 'package buildmeta\nconst Release="beta0.11"\nconst CapabilitiesRevision=90\n'
-    (WORK / 'target-version.go').write_text(target_version, encoding='utf-8')
     replacement = {'/src/internal/platform/systemupdate/trust.go': '/src/' + relative + '/trust.go'}
     if AUTOMATION:
         # A build-only overlay supplies the signed fixture catalog to the host
@@ -91,10 +89,12 @@ def build_fixtures():
         manager = manager.replace('func Fetch(ctx context.Context) ([]byte, error) {', 'func Fetch(ctx context.Context) ([]byte, error) {\nif p:=os.Getenv("PUPPETEER_FIXTURE_UPDATE_INDEX");p!=""{return os.ReadFile(p)}')
         (WORK / 'manager.go').write_text(manager, encoding='utf-8')
         replacement['/src/internal/platform/systemupdate/manager.go'] = '/src/' + relative + '/manager.go'
-    (WORK / 'source-overlay.json').write_text(json.dumps({'Replace': replacement}))
-    (WORK / 'target-overlay.json').write_text(json.dumps({'Replace': dict(replacement, **{
-        '/src/internal/platform/buildmeta/version.go': '/src/' + relative + '/target-version.go'})}))
-    for variant in ('source', 'target'):
+    for variant, version in [('source', 'beta0.10'), ('target', 'beta0.11')]:
+        version_file = variant + '-version.go'
+        (WORK / version_file).write_text('package buildmeta\nconst Release="' + version + '"\nconst CapabilitiesRevision=90\n', encoding='utf-8')
+        overlay = dict(replacement)
+        overlay['/src/internal/platform/buildmeta/version.go'] = '/src/' + relative + '/' + version_file
+        (WORK / (variant + '-overlay.json')).write_text(json.dumps({'Replace': overlay}))
         (WORK / variant).mkdir()
         steps = ['go build -overlay ' + relative + '/' + variant + '-overlay.json -o ' + relative + '/' + variant + '/' +
                  output + ' ./cmd/' + source for output, source in [('server', 'server'), ('nt', 'nt'), ('puppeteer-deployd', 'puppeteer-deployd')]]
@@ -112,8 +112,9 @@ def build_fixtures():
         refs[component] = pinned('cloners/puppeteer-' + component + ':beta0.10', 'cloners/puppeteer-' + component)
     now = datetime.now(timezone.utc)
     stamp = lambda value: value.isoformat().replace('+00:00', 'Z')
+    schema = max(int(p.name.split('_')[0]) for p in (ROOT / 'backend/migrations').glob('[0-9]*_*.sql'))
     release = {'version': 'beta0.11', 'channel': 'beta', 'publishedAt': stamp(now), 'platform': 'linux/amd64',
-               'minSource': 'beta0.10', 'schemaVersion': 110, 'capabilitiesRevision': 90,
+               'minSource': 'beta0.10', 'schemaVersion': schema, 'capabilitiesRevision': 90,
                'notesUrl': 'https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.11',
                'images': [{'component': c, 'digest': refs[c].split('@')[1], 'pinnedReference': refs[c]} for c in ('server', 'web', 'graphics', 'renderer')]}
     catalog = {'product': 'Puppeteer', 'format': 1, 'sequence': 1, 'issuedAt': stamp(now),
@@ -121,6 +122,19 @@ def build_fixtures():
     (WORK / 'catalog.json').write_text(json.dumps(catalog), encoding='utf-8')
     go(relative + '/signer sign --key ' + relative + '/private.json --input ' + relative + '/catalog.json --output ' + relative + '/index.json', 'sign.log')
     return refs
+
+
+API_CLIENT = r'''import http.client,json,pathlib,socket,sys
+root=pathlib.Path(sys.argv[1]);actor=sys.argv[2];task=sys.argv[3]
+cfg=json.loads((root/'config/deployd.json').read_text());token=pathlib.Path(cfg['tokenFile']).read_text().strip()
+def call(path,body=None,expected=(200,202)):
+ c=http.client.HTTPConnection('localhost',timeout=60);c.sock=socket.socket(socket.AF_UNIX);c.sock.settimeout(60);c.sock.connect(cfg['socket'])
+ c.request('POST' if body is not None else 'GET','/v1/updates/'+path,json.dumps(body) if body is not None else None,{'Authorization':'Bearer '+token,'Content-Type':'application/json'})
+ response=c.getresponse();raw=response.read();value=json.loads(raw);c.close()
+ if response.status not in expected:raise RuntimeError(str(response.status)+' '+str(value.get('error')))
+ return value
+request={'id':task,'version':'beta0.11','actor':actor,'envelope':json.loads((root/'fixture-index.json').read_text())}
+'''
 
 
 def main():
@@ -185,39 +199,43 @@ ctl=root/'puppeteerctl';ctl.write_text('#!/bin/sh\nexec docker compose --project
         sql("CREATE TABLE upgrade_preservation_probe(value text); INSERT INTO upgrade_preservation_probe VALUES('original')")
         ctl('exec', '-T', 'server', 'sh', '-c', "printf original > /var/lib/puppeteer/upgrade-probe")
         docker('cp', str(WORK / 'index.json'), RUNNER + ':' + installation + '/fixture-index.json')
+        dropin = '/etc/systemd/system/puppeteer-deployd-' + PROJECT + '.service.d'
+        docker('exec', RUNNER, 'mkdir', '-p', dropin)
         if AUTOMATION:
-            dropin = '/etc/systemd/system/puppeteer-deployd-' + PROJECT + '.service.d'
-            docker('exec', RUNNER, 'mkdir', '-p', dropin)
-            put('fixture-env.conf', '[Service]\nEnvironment=PUPPETEER_FIXTURE_UPDATE_INDEX=' + installation + '/fixture-index.json\n', dropin + '/fixture.conf')
-            docker('exec', RUNNER, 'systemctl', 'daemon-reload')
-            docker('exec', RUNNER, 'systemctl', 'restart', 'puppeteer-deployd-' + PROJECT)
+            fixture_env = 'PUPPETEER_FIXTURE_UPDATE_INDEX=' + installation + '/fixture-index.json'
+        else:
+            put('systemd-run', '''#!/bin/sh
+if [ -e /fixtures/reject-restart ]; then
+    for option in "$@"; do
+        if [ "$option" = "--property=Restart=on-failure" ]; then
+            echo 'Unknown assignment Restart=on-failure.' >&2
+            exit 1
+        fi
+    done
+fi
+exec /usr/bin/systemd-run "$@"
+''', '/fixtures/systemd-run')
+            docker('exec', RUNNER, 'chmod', '755', '/fixtures/systemd-run')
+            fixture_env = 'PATH=/fixtures:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin'
+        put('fixture-env.conf', '[Service]\nEnvironment=' + fixture_env + '\n', dropin + '/fixture.conf')
+        docker('exec', RUNNER, 'systemctl', 'daemon-reload')
+        docker('exec', RUNNER, 'systemctl', 'restart', 'puppeteer-deployd-' + PROJECT)
 
         def task_state():
             return json.loads(docker('exec', RUNNER, 'cat', installation + '/config/upgrade-state/upgrade.json'))
 
-        def submit(paused):
-            task_id = secrets.token_hex(16)
+        def submit(paused, task_id):
             tasks_created.append(task_id)
             if not paused:
                 # Exercise the real authenticated host HTTP controller, including
                 # preview generation, durable acceptance, copied runner and launch.
-                script = r'''import http.client,json,pathlib,socket,sys
-root=pathlib.Path(sys.argv[1]);actor=sys.argv[2];task=sys.argv[3]
-cfg=json.loads((root/'config/deployd.json').read_text());token=pathlib.Path(cfg['tokenFile']).read_text().strip()
-def call(path,body=None):
- c=http.client.HTTPConnection('localhost',timeout=60);c.sock=socket.socket(socket.AF_UNIX);c.sock.settimeout(60);c.sock.connect(cfg['socket'])
- c.request('POST' if body is not None else 'GET','/v1/updates/'+path,json.dumps(body) if body is not None else None,{'Authorization':'Bearer '+token,'Content-Type':'application/json'})
- response=c.getresponse();raw=response.read();value=json.loads(raw);c.close()
- if response.status not in (200,202):raise RuntimeError(str(response.status)+' '+str(value.get('error')))
- return value
-request={'id':task,'version':'beta0.11','actor':actor,'envelope':json.loads((root/'fixture-index.json').read_text())}
-preview=call('preflight',request);assert preview['passed'];request.update({k:preview[k] for k in ('layoutDigest','generation')})
+                script = r'''preview=call('preflight',request);assert preview['passed'];request.update({k:preview[k] for k in ('layoutDigest','generation')})
 result=call('tasks',request);assert result['task']['id']==task
 again=call('tasks',request);assert again['task']['id']==task
 print(json.dumps({'id':task,'token':result['task']['progressToken']}))
 '''
                 if AUTOMATION:
-                    script = script[:script.index("request={'id':task")] + r'''
+                    script = r'''
 import datetime,time
 now=datetime.datetime.now(datetime.timezone.utc)
 policy={'revision':call('automation')['policy']['revision'],'mode':'prepare','channel':'beta','maxVersion':'beta0.11','timezone':'UTC','weekdays':list(range(7)),'start':(now-datetime.timedelta(minutes=1)).strftime('%H:%M'),'durationMinutes':120,'expiresAt':(now+datetime.timedelta(hours=3)).isoformat(),'allowSchemaChange':False}
@@ -239,7 +257,7 @@ for _ in range(180):
 else:raise RuntimeError('window scheduler did not submit')
 print(json.dumps({'id':task['id'],'token':task['progressToken']}))
 '''
-                result = json.loads(docker('exec', RUNNER, 'python3', '-c', script, installation, actor, task_id))
+                result = json.loads(docker('exec', RUNNER, 'python3', '-c', API_CLIENT + script, installation, actor, task_id))
                 task_id = result['id']
                 tasks_created.append(task_id)
                 assert len(result['token']) == 64
@@ -263,8 +281,31 @@ print(json.dumps({'id':task['id'],'token':task['progressToken']}))
                    *environment, *args)
             return task_id, unit
 
+        online_task = secrets.token_hex(16)
+        if not AUTOMATION:
+            rejection = r'''
+preview = call('preflight', request)
+assert preview['passed']
+request.update({k: preview[k] for k in ('layoutDigest', 'generation')})
+marker = pathlib.Path('/fixtures/reject-restart')
+marker.touch()
+try:
+    for path in ('preflight', 'tasks'):
+        error = call(path, request, expected=(422,))['error']
+        assert 'systemd' in error and '手动' in error, error
+        state = root / 'config/upgrade-state'
+        assert call('task')['task'] is None
+        assert not (state / 'upgrade.json').exists()
+        assert not (state / task).exists()
+finally:
+    marker.unlink()
+'''
+            docker('exec', RUNNER, 'python3', '-c', API_CLIENT + rejection, installation, actor, online_task)
+            results.append({'scenario': 'transient-restart-unsupported', 'state': 'rejected-before-queue'})
+            print(json.dumps(results[-1]), flush=True)
+
         # Exercise interruption first so the fixture still has the source version.
-        task_id, unit = submit(True)
+        task_id, unit = submit(True, secrets.token_hex(16))
         marker = installation + '/config/upgrade-state/verification-paused'
         for _ in range(240):
             state = task_state()
@@ -293,7 +334,7 @@ print(json.dumps({'id':task['id'],'token':task['progressToken']}))
         results.append({'scenario': 'killed-runner-after-switch', 'state': 'rolled_back', 'databaseAndFilesRestored': True})
         print(json.dumps(results[-1]), flush=True)
 
-        task_id, unit = submit(False)
+        task_id, unit = submit(False, online_task)
         progress_observed = False
         web_progress_observed = False
         for _ in range(240):

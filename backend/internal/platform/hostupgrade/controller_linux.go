@@ -69,10 +69,10 @@ func (c *Controller) Available() (bool, string) {
 		return false, "需要宿主机 systemd，容器化执行器暂不支持自升级"
 	}
 	if _, e := exec.LookPath("python3"); e != nil {
-		return false, "宿主机缺少 Python 3"
+		return false, "网页升级需要宿主机提供 Python 3.9 或更高版本，当前找不到 python3。请使用与目标版本匹配的手动升级包。"
 	}
 	if _, e := exec.LookPath("systemd-run"); e != nil {
-		return false, "宿主机缺少独立任务启动能力"
+		return false, "宿主机缺少 systemd-run，无法启动独立升级任务。请使用与目标版本匹配的手动升级包。"
 	}
 	if len(c.Executor.Files) != 1 || c.Executor.Files[0] != filepath.Join(c.Executor.Directory, "compose-managed.json") {
 		return false, "需要标准受管 Compose 布局"
@@ -84,7 +84,7 @@ func (c *Controller) Available() (bool, string) {
 	if e != nil || !strings.Contains(string(progressConfig), "/upgrade-progress/") {
 		return false, "请先通过受管升级脚本接入独立升级进度入口"
 	}
-	return true, "独立升级进程可用；实际停机前仍会完成镜像、空间、排空与备份检查"
+	return true, "已识别受管部署。升级预检会验证宿主机能否启动独立升级任务。"
 }
 
 func (c *Controller) plan(r Request) (systemupdate.UpgradePlan, error) {
@@ -128,7 +128,7 @@ func (c *Controller) check(ctx context.Context, r Request) (systemupdate.Upgrade
 	if response.Version != p.Source {
 		return p, errors.New("后端与执行器版本不一致，不能自动升级")
 	}
-	return p, nil
+	return p, probeUpgradeRuntime(ctx)
 }
 
 func (c *Controller) Status() (*Progress, error) {
@@ -221,9 +221,9 @@ func (c *Controller) Resume(ctx context.Context) error {
 	if j.Terminal() {
 		return nil
 	}
-	probe := exec.CommandContext(ctx, "systemctl", "show", c.unit(), "--property=ActiveState", "--value")
+	probe := exec.CommandContext(ctx, "systemctl", "show", c.unit(), "--property=ActiveState")
 	raw, _ := probe.Output()
-	state := strings.TrimSpace(string(raw))
+	state := strings.TrimPrefix(strings.TrimSpace(string(raw)), "ActiveState=")
 	if state == "active" || state == "activating" || state == "deactivating" {
 		return nil
 	}
@@ -246,7 +246,7 @@ func (c *Controller) Resume(ctx context.Context) error {
 	if e != nil || string(expected) != hex.EncodeToString(hash[:]) {
 		return errors.New("独立升级进程摘要不匹配")
 	}
-	cmd := exec.CommandContext(ctx, "systemd-run", "--collect", "--unit="+c.unit(), "--property=Restart=on-failure", "--property=RestartSec=3", "--property=TimeoutStopSec=900", "--property=UMask=0077", binary, "upgrade-run", "--config", c.ConfigPath)
+	cmd := upgradeUnitCommand(ctx, c.unit(), binary, "upgrade-run", "--config", c.ConfigPath)
 	cmd.Stdout = io.Discard
 	cmd.Stderr = io.Discard
 	if cmd.Run() != nil {

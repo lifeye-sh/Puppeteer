@@ -85,12 +85,22 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	}
 	var calls atomic.Int32
 	received := make(chan map[string]any, 4)
+	const incompatible = "宿主机无法按所需属性创建独立升级服务"
 	host := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer "+strings.Repeat("c", 64) {
 			http.Error(w, "unauthorized", 401)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v1/updates/inventory" {
+			w.Write([]byte(`{"busy":false,"inventory":{"platform":"linux/amd64","managed":true,"systemd":true,"runnerReady":true}}`))
+			return
+		}
+		if r.URL.Path == "/v1/updates/preflight" {
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_ = json.NewEncoder(w).Encode(map[string]string{"error": incompatible, "detail": "private-diagnostics"})
+			return
+		}
 		if r.URL.Path == "/v1/updates/task" {
 			w.Write([]byte(`{"task":{"id":"fixture","stage":"prepared","progressToken":"do-not-expose-progress-secret"}}`))
 			return
@@ -104,6 +114,19 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	})}
 	go host.Serve(listener)
 	t.Cleanup(func() { host.Close() })
+	preflight = object(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": targetVersion}, admin, origin))
+	checks, _ := preflight["checks"].([]any)
+	var hostReason any
+	for _, value := range checks {
+		row := value.(map[string]any)
+		if row["key"] == "host_preflight" && row["passed"] == false {
+			hostReason = row["reason"]
+		}
+	}
+	result, _ := json.Marshal(preflight)
+	if preflight["passed"] != false || hostReason != incompatible || strings.Contains(string(result), "private-diagnostics") {
+		t.Fatal("host preflight should expose the public reason only", preflight)
+	}
 	body := map[string]any{"id": strings.Repeat("a", 32), "version": targetVersion, "layoutDigest": strings.Repeat("b", 64), "generation": 0, "confirmedStop": true, "password": "wrong"}
 	bad := call(t, srv.URL, "POST", "/api/admin/updates/tasks", body, admin, origin)
 	if bad.status == 202 || calls.Load() != 0 {

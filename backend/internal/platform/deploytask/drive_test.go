@@ -93,6 +93,69 @@ func TestDrivePlanRejectsUnsafeRecipes(t *testing.T) {
 		t.Fatal("cannot disable stopped drive", err)
 	}
 }
+
+func TestDrivePlanPreservesComposeDeviceForm(t *testing.T) {
+	const helper = "/opt/puppeteer/config/puppeteer-deployd"
+	for _, device := range []any{"/dev/fuse", "/dev/fuse:/dev/fuse", "/dev/fuse:/dev/fuse:rwm",
+		map[string]string{"source": "/dev/fuse", "target": "/dev/fuse"},
+		map[string]string{"source": "/dev/fuse", "target": "/dev/fuse", "permissions": "rwm"},
+	} {
+		original := []any{device}
+		want, err := json.Marshal(original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Run(string(want), func(t *testing.T) {
+			var doc map[string]any
+			json.Unmarshal(driveFixture(), &doc)
+			doc["services"].(map[string]any)["guacd"].(map[string]any)["devices"] = original
+			doc["x-puppeteer-drive"].(map[string]any)["recipe"].(map[string]any)["devices"] = original
+			current, _ := json.Marshal(doc)
+			for _, enable := range []bool{false, false, true, true} {
+				plan, err := planDrive(current, Request{Protocol: "rdp-drive", Enabled: enable}, helper, "")
+				if err != nil {
+					t.Fatal(err)
+				}
+				var m composeModel
+				json.Unmarshal(plan.Document, &m)
+				applied := m.Services["guacd"]["devices"]
+				if driveDesired(plan.Document) != enable || (enable && string(applied) != string(want)) || (!enable && applied != nil) {
+					t.Fatalf("enable=%t: unexpected devices %s", enable, applied)
+				}
+				current = plan.Document
+			}
+		})
+	}
+}
+
+func TestDrivePlanRejectsUnmanagedDeviceForms(t *testing.T) {
+	for _, unsafe := range []any{
+		[]string{"/dev/fuse", "/dev/fuse"}, []string{"/dev/fuse", "/dev/sda"},
+		[]string{"/dev/sda:/dev/fuse:rwm"}, []string{"/dev/fuse:/different:rwm"},
+		[]string{"/dev/fuse:/dev/fuse:rw"}, []string{"/dev/fuse:/dev/fuse:invalid"},
+		[]any{map[string]any{"source": "/dev/fuse", "target": "/dev/fuse", "permissions": "r"}},
+		[]any{map[string]any{"source": "/dev/fuse", "target": "/dev/fuse", "extra": true}},
+		[]any{map[string]any{"source": "/dev/fuse", "target": "/dev/sda"}},
+		[]any{nil}, "/dev/fuse", nil,
+	} {
+		for _, location := range []string{"recipe", "guacd"} {
+			var doc map[string]any
+			json.Unmarshal(driveFixture(), &doc)
+			target := doc["services"].(map[string]any)["guacd"].(map[string]any)
+			if location == "recipe" {
+				target = doc["x-puppeteer-drive"].(map[string]any)["recipe"].(map[string]any)
+			}
+			target["devices"] = unsafe
+			raw, _ := json.Marshal(doc)
+			if _, err := planDrive(raw, Request{Protocol: "rdp-drive", Enabled: true}, "/helper", ""); err == nil {
+				t.Fatalf("accepted %s devices %#v", location, unsafe)
+			}
+			if location == "guacd" && checkGraphicsDevices(raw) == nil {
+				t.Fatalf("graphics preflight accepted %#v", unsafe)
+			}
+		}
+	}
+}
 func TestDriveMissingDeviceDoesNotModifyDeployment(t *testing.T) {
 	if _, err := os.Stat("/dev/fuse"); err == nil {
 		t.Skip("requires a host without FUSE device")
