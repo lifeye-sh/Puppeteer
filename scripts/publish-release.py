@@ -190,7 +190,15 @@ class Publisher:
             ref = 'cloners/puppeteer-' + c + ':' + self.args.version
             metadata = self.work / (c + '-build.json')
             run(['docker', 'buildx', 'build', '--platform', 'linux/amd64', '--load', '--metadata-file', str(metadata), '--label', 'org.opencontainers.image.version=' + self.args.version, '--label', 'org.opencontainers.image.revision=' + self.state['source'], '-f', recipe, '-t', ref, context], self.tree)
-            config_digest = json.loads(metadata.read_text(encoding='utf-8')).get('containerimage.config.digest', '')
+            result = json.loads(metadata.read_text(encoding='utf-8'))
+            config_digest = result.get('containerimage.config.digest')
+            if not config_digest:
+                # The containerd exporter reports only the OCI index in its metadata.
+                # Resolve the exact platform manifest from the completed build record.
+                build_ref = result.get('buildx.build.ref', '').split('/')[-1]
+                require(re.fullmatch(r'[a-zA-Z0-9_-]+', build_ref), 'Build record unavailable: ' + c)
+                manifest = run(['docker', 'buildx', 'history', 'inspect', 'attachment', '--platform', 'linux/amd64', '--type', 'application/vnd.oci.image.manifest.v1+json', build_ref], self.tree)
+                config_digest = json.loads(manifest)['config']['digest']
             require(re.fullmatch(r'sha256:[0-9a-f]{64}', config_digest), 'Build did not report its image config digest: ' + c)
             image = json.loads(run(['docker', 'image', 'inspect', ref]))[0]
             require(image['Architecture'] == 'amd64' and image['Os'] == 'linux', 'Invalid image platform')

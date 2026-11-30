@@ -57,6 +57,27 @@ class ReleaseTests(unittest.TestCase):
             command.assert_not_called()
         self.assertEqual(self.p.state['images']['server']['digest'], 'sha256:manifest')
 
+    def test_build_reads_platform_config_from_containerd_record(self):
+        self.p.state['source'] = 'a' * 40
+        config_digest = 'sha256:' + 'b' * 64
+
+        def docker(args, cwd=None):
+            if args[1:3] == ['buildx', 'build']:
+                metadata = Path(args[args.index('--metadata-file') + 1])
+                metadata.write_text(json.dumps({'buildx.build.ref': 'desktop/linux/build123'}))
+                return ''
+            if args[1] == 'image':
+                return json.dumps([{'Architecture': 'amd64', 'Os': 'linux', 'Id': 'local-index'}])
+            self.assertEqual(args[1:5], ['buildx', 'history', 'inspect', 'attachment'])
+            self.assertIn('linux/amd64', args)
+            self.assertEqual(args[-1], 'build123')
+            return json.dumps({'config': {'digest': config_digest}})
+
+        with patch.object(m, 'COMPONENTS', {'server': ('Dockerfile', '.')}), patch.object(m, 'run', side_effect=docker):
+            self.p.build()
+        self.assertEqual(self.p.state['images']['server']['configDigest'], config_digest)
+        self.assertEqual(self.p.state['images']['server']['imageID'], 'local-index')
+
     def test_different_remote_config_is_never_overwritten(self):
         self.p.state['images'] = {'server': {'imageID': 'sha256:ours', 'reference': 'repo:tag'}}
         with patch.object(m, 'registry', return_value={'imageID': 'sha256:foreign', 'digest': 'sha256:manifest'}), patch.object(m, 'run') as command:
