@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"puppeteer/backend/internal/agent"
 	"puppeteer/backend/internal/modules/connectivity"
+	"puppeteer/backend/internal/platform/buildmeta"
 	"puppeteer/backend/internal/platform/projecthostprep"
 	"puppeteer/backend/internal/platform/projectssh"
 	"runtime"
@@ -22,7 +23,7 @@ import (
 	"time"
 )
 
-const version = "r07.1-preview"
+const version = buildmeta.Release
 
 func main() {
 	if e := run(); e != nil {
@@ -31,6 +32,7 @@ func main() {
 	}
 }
 func run() error {
+	showVersion := flag.Bool("version", false, "print the Agent release version and exit")
 	endpoint := flag.String("endpoint", "", "HTTPS backend origin for enrollment")
 	configPath := flag.String("config", "agent.json", "private device config file")
 	tokenFile := flag.String("token-file", "", "private registration token file (first enrollment only)")
@@ -49,6 +51,13 @@ func run() error {
 	sshPreflight := flag.Bool("ssh-preflight", false, "read-only Linux project preflight on standard input/output")
 	hostDirectory := flag.String("init-host-preparation-directory", "", "locally create a new protected package-source and receipt directory for shared host preparation")
 	flag.Parse()
+	if *showVersion {
+		if flag.NFlag() != 1 || flag.NArg() != 0 {
+			return errors.New("--version must be used alone")
+		}
+		fmt.Println(version)
+		return nil
+	}
 	if *hostDirectory != "" {
 		if flag.NFlag() != 1 || flag.NArg() != 0 {
 			return errors.New("host preparation directory initialization accepts only its local path")

@@ -1,6 +1,7 @@
 """Release guards are exercised with fake remotes; never publishes artifacts."""
 import argparse
 import contextlib
+import hashlib
 import importlib.util
 import io
 import json
@@ -47,7 +48,16 @@ class ReleaseTests(unittest.TestCase):
             self.p.images(); command.assert_not_called()
         self.assertEqual(self.p.state['images']['server']['digest'], 'sha256:manifest')
 
-    def test_foreign_existing_tag_is_never_overwritten(self):
+    def test_registry_config_matches_with_containerd_index_as_local_id(self):
+        # containerd can expose a manifest/index ID for local inspection while the
+        # registry returns the config digest for the selected platform.
+        self.p.state['images'] = {'server': {'imageID': 'sha256:index', 'configDigest': 'sha256:config', 'reference': 'repo:tag'}}
+        with patch.object(m, 'registry', return_value={'imageID': 'sha256:config', 'digest': 'sha256:manifest'}), patch.object(m, 'run') as command:
+            self.p.images()
+            command.assert_not_called()
+        self.assertEqual(self.p.state['images']['server']['digest'], 'sha256:manifest')
+
+    def test_different_remote_config_is_never_overwritten(self):
         self.p.state['images'] = {'server': {'imageID': 'sha256:ours', 'reference': 'repo:tag'}}
         with patch.object(m, 'registry', return_value={'imageID': 'sha256:foreign', 'digest': 'sha256:manifest'}), patch.object(m, 'run') as command:
             with self.assertRaisesRegex(RuntimeError, 'refusing overwrite'):
@@ -84,6 +94,65 @@ class ReleaseTests(unittest.TestCase):
             self.p.execute(); self.p.execute()
         self.assertEqual(calls, m.STEPS)
         self.assertLess(calls.index('release'), calls.index('index'))
+
+    def test_agent_export_matches_bytes_from_pinned_server(self):
+        digest = 'sha256:' + 'a' * 64
+        self.p.state['images']['server'] = {'digest': digest}
+        name = 'nt-agent-linux-amd64'
+        binary = b'\x7fELF\x00\xff\r\n'
+        with patch.object(m, 'run', side_effect=[self.args.version, str(len(binary)), binary]) as command:
+            assets = dict(self.p.agent_assets())
+        for call in command.call_args_list:
+            self.assertIn('cloners/puppeteer-server@' + digest, call.args[0])
+        self.assertEqual(command.call_args_list[-1].kwargs, {'raw_stdout': True})
+        self.assertEqual(assets[name], binary)
+        self.assertEqual(assets[name + '.sha256'], (hashlib.sha256(binary).hexdigest() + '  ' + name + '\n').encode())
+
+    def test_agent_export_refuses_version_size_and_partial_copy(self):
+        self.p.state['images']['server'] = {'digest': 'sha256:' + 'a' * 64}
+        for outputs, message in [
+            (['older'], 'version'),
+            ([self.args.version, '0'], 'size'),
+            ([self.args.version, str((128 << 20) + 1)], 'size'),
+            ([self.args.version, '3', b'ab'], 'Incomplete'),
+        ]:
+            with self.subTest(outputs=outputs), patch.object(m, 'run', side_effect=outputs), self.assertRaisesRegex(RuntimeError, message):
+                self.p.agent_assets()
+
+    def test_release_resumes_asset_upload_and_checks_remote_length_and_digest(self):
+        version = self.args.version
+        self.p.state['releaseCommit'] = 'release-commit'
+        files = {'deploy/production/' + version + '.md': 'notes', 'deploy/production/dockerhub-' + version + '.json': '{}',
+                 'scripts/install.sh': 'install', 'scripts/upgrade.sh': 'upgrade'}
+        for name, content in files.items():
+            path = self.p.tree / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content, encoding='utf-8')
+        release = {'id': 1, 'target_commitish': 'release-commit', 'body': 'notes',
+                   'upload_url': 'https://uploads.github.com/test{?name,label}', 'published_at': 'test'}
+        remote = {}
+        def api(path, **unused):
+            return release if path.startswith('/releases/tags/') else list(remote.values())
+        def upload(url, headers, content, method):
+            name = url.split('?name=')[1]
+            self.assertNotIn(name, remote)
+            asset = dict(name=name, state='uploaded', size=len(content), digest='sha256:' + hashlib.sha256(content).hexdigest())
+            remote[name] = asset
+            return json.dumps(asset).encode()
+        binary = 'nt-agent-linux-amd64'
+        with patch.object(self.p, 'api', side_effect=api), patch.object(self.p, 'agent_assets', return_value=[(binary, b'agent'), (binary + '.sha256', b'hash')]), patch.object(m, 'request', side_effect=upload) as post:
+            self.p.release()
+            self.assertEqual(len(remote), 5)
+            self.assertIn(binary + '.sha256', remote)
+            del remote[binary]
+            post.reset_mock()
+            self.p.release()
+            self.assertEqual(post.call_count, 1)
+            self.p.release()
+            self.assertEqual(post.call_count, 1)
+            for field, value in [('size', 0), ('digest', 'bad')]:
+                with self.subTest(field=field), patch.dict(remote[binary], {field: value}), self.assertRaisesRegex(RuntimeError, binary):
+                    self.p.release()
 
     def test_failed_phase_not_marked_complete(self):
         self.p.preflight = lambda: None

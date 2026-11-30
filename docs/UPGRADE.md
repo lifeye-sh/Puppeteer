@@ -2,7 +2,9 @@
 
 > beta0.11 新增系统更新中心、网页自升级及维护窗口自动升级，保留恢复密钥管理和批量授权，并包含资源档位、流式 MP4、按需渲染、转换质量、数据库预算及空闲退避，详见 [资源优化与运行方式](RESOURCE-OPTIMIZATION.md)。安装和升级使用同版本服务端、前端、渲染器及执行器；第二轮 10 小时稳定性复测尚未完成。
 
-适用于 `scripts/install.sh` 创建的 Linux amd64 部署。默认安装目录 `/opt/puppeteer`，通过原有 `puppeteerctl` 自动沿用项目名及 Compose 叠加文件。当前镜像升级默认目标为 `beta0.12`（schema 110、能力版本 90）。支持从 rc11 升级并自动接入部署执行器；r17-rc12 保留为源码标签，没有镜像清单。不要从 schema 110 回退到 rc11。
+适用于 `scripts/install.sh` 创建的 Linux amd64 部署。默认安装目录为 `/opt/puppeteer`，原有 `puppeteerctl` 会沿用项目名和 Compose 叠加文件。从发布页下载目标版本的升级脚本，默认使用该版的镜像摘要清单。beta0.14 将 beta0.12 的数据库结构从 110 迁移到 165，系统能力修订号从 90 升至 135。[公开发布及脚本](https://github.com/lifeye-sh/Puppeteer/releases) · [beta0.14 更新说明](../deploy/production/beta0.14.md)
+
+beta0.12 的管理员可在「系统运维 → 系统更新」选择 Beta 渠道并检查更新。在维护窗口自动执行此次升级，还需在授权中明确允许数据库结构变化。手工确认升级时，请先查看预检结果并留出备份和停机时间。beta0.14 部署完成后，用户刷新浏览器即可使用新版工作台。
 
 ## 执行
 
@@ -17,10 +19,13 @@ sudo bash upgrade-puppeteer.sh
 自定义安装目录或显式指定已发布版本：
 
 ```bash
-sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.12
+sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.14 --check
+sudo bash upgrade-puppeteer.sh --dir /opt/my-puppeteer --version beta0.14
 ```
 
 依赖 Docker Compose v2、curl、Python 3、tar、flock 和常用 Linux 工具，需要 root。目标版本必须提供 `deploy/production/dockerhub-版本.json` 清单。当前脚本支持 beta主版本.次版本（如 beta0.11）及历史 r17-rcN 版本，不支持降低数据库 schema 版本；不适用于无法识别布局的手工安装或开发 Compose 部署。
+
+历史 rc11 安装可通过升级脚本接入部署执行器。r17-rc12 是源码标签，没有配套镜像清单。已迁移至 schema 110 或更高版本的数据库不能直接切回 rc11。
 
 使用新资源档位、按需渲染或质量设置的开发部署升级时，会保留档位、运行方式、质量、临时卷、配额和组件关闭状态，并在镜像拉取后、服务停机前检查目标镜像能力。`--check` 不拉镜像，不能完成目标镜像能力验证；旧镜像缺少能力时正式升级会提前停止。
 

@@ -24,7 +24,7 @@ def require(ok, message):
         raise RuntimeError(message)
 
 
-def run(args, cwd=ROOT, input=None):
+def run(args, cwd=ROOT, input=None, raw_stdout=False):
     executable = shutil.which(args[0])
     require(executable, 'Missing executable: ' + args[0])
     command = [executable, *args[1:]]
@@ -32,10 +32,11 @@ def run(args, cwd=ROOT, input=None):
         cli = Path(executable).parent / 'node_modules/npm/bin/npm-cli.js'
         require(cli.is_file(), 'Cannot locate npm CLI beside npm.cmd')
         command = [shutil.which('node'), str(cli), *args[1:]]
-    p = subprocess.run(command, cwd=cwd, input=input, text=True, capture_output=True, encoding='utf-8', errors='replace')
+    p = subprocess.run(command, cwd=cwd, input=input, capture_output=True,
+                       encoding=None if raw_stdout else 'utf-8', errors=None if raw_stdout else 'replace')
     # Do not print credential helpers, signing paths or arbitrary command output.
     require(p.returncode == 0, 'Command failed: ' + args[0] + ' ' + args[1] + ' (exit ' + str(p.returncode) + ')')
-    return p.stdout.strip()
+    return p.stdout if raw_stdout else p.stdout.strip()
 
 
 def write_json(path, value):
@@ -187,10 +188,13 @@ class Publisher:
             if c in self.state['images']:
                 continue
             ref = 'cloners/puppeteer-' + c + ':' + self.args.version
-            run(['docker', 'buildx', 'build', '--platform', 'linux/amd64', '--load', '--label', 'org.opencontainers.image.version=' + self.args.version, '--label', 'org.opencontainers.image.revision=' + self.state['source'], '-f', recipe, '-t', ref, context], self.tree)
+            metadata = self.work / (c + '-build.json')
+            run(['docker', 'buildx', 'build', '--platform', 'linux/amd64', '--load', '--metadata-file', str(metadata), '--label', 'org.opencontainers.image.version=' + self.args.version, '--label', 'org.opencontainers.image.revision=' + self.state['source'], '-f', recipe, '-t', ref, context], self.tree)
+            config_digest = json.loads(metadata.read_text(encoding='utf-8')).get('containerimage.config.digest', '')
+            require(re.fullmatch(r'sha256:[0-9a-f]{64}', config_digest), 'Build did not report its image config digest: ' + c)
             image = json.loads(run(['docker', 'image', 'inspect', ref]))[0]
             require(image['Architecture'] == 'amd64' and image['Os'] == 'linux', 'Invalid image platform')
-            self.state['images'][c] = {'imageID': image['Id'], 'reference': ref}
+            self.state['images'][c] = {'imageID': image['Id'], 'configDigest': config_digest, 'reference': ref}
             self.save()
 
     def images(self):
@@ -201,7 +205,7 @@ class Publisher:
                 require(local['Id'] == image['imageID'], 'Local image changed; refusing publish')
                 run(['docker', 'push', image['reference']])
                 remote = registry(c, self.args.version)
-            require(remote and remote['imageID'] == image['imageID'], 'Existing tag differs; refusing overwrite: ' + c)
+            require(remote and remote['imageID'] == image.get('configDigest', image['imageID']), 'Existing tag differs; refusing overwrite: ' + c)
             image['digest'] = remote['digest']; self.save()
 
     def metadata(self):
@@ -227,23 +231,44 @@ class Publisher:
         require(self.git('rev-parse', self.args.version + '^{}') == self.state['releaseCommit'], 'Local tag differs')
         self.git('push', '--atomic', 'origin', self.state['releaseCommit'] + ':refs/heads/main', 'refs/tags/' + self.args.version)
 
+    def agent_assets(self):
+        name = 'nt-agent-linux-amd64'
+        image = self.state['images']['server']
+        require(re.fullmatch(r'sha256:[0-9a-f]{64}', image['digest']), 'Server image digest required for Agent export')
+        ref = 'cloners/puppeteer-server@' + image['digest']
+        path = '/app/' + name
+        command = ['docker', 'run', '--rm', '--platform', 'linux/amd64', '--network', 'none', '--read-only', '--entrypoint']
+        require(run([*command, path, ref, '--version']) == self.args.version, 'Server image Agent version differs from release')
+        size = int(run([*command, 'stat', ref, '-c', '%s', path]))
+        require(0 < size <= 128 * 1024 * 1024, 'Agent size exceeds managed update limits')
+        content = run([*command, '/bin/cat', ref, path], raw_stdout=True)
+        require(len(content) == size, 'Incomplete Agent export from server image')
+        checksum = hashlib.sha256(content).hexdigest() + '  ' + name + '\n'
+        return [(name, content), (name + '.sha256', checksum.encode('ascii'))]
+
     def release(self):
         v = self.args.version
         body = (self.tree / ('deploy/production/' + v + '.md')).read_text(encoding='utf-8')
         from posixpath import normpath
         body = re.sub(r'\[([^\]]+)\]\(([^)]+)\)', lambda m: m[0] if '://' in m[2] or m[2].startswith('#') else '[' + m[1] + '](' + REPO + '/blob/' + v + '/' + normpath('deploy/production/' + m[2]) + ')', body)
+        assets = [(name, (self.tree / path).read_bytes()) for name, path in [
+            ('dockerhub-' + v + '.json', 'deploy/production/dockerhub-' + v + '.json'),
+            ('install-puppeteer.sh', 'scripts/install.sh'), ('upgrade-puppeteer.sh', 'scripts/upgrade.sh')]]
+        assets.extend(self.agent_assets())
         release = self.api('/releases/tags/' + v, missing=True)
         if release is None:
             release = self.api('/releases', dict(tag_name=v, target_commitish=self.state['releaseCommit'], name='Puppeteer ' + v, body=body, prerelease=True, draft=False, make_latest='false'))
         require(release['target_commitish'] == self.state['releaseCommit'] and release['body'] == body, 'Existing GitHub Release differs')
-        for name, path in [('dockerhub-' + v + '.json', 'deploy/production/dockerhub-' + v + '.json'), ('install-puppeteer.sh', 'scripts/install.sh'), ('upgrade-puppeteer.sh', 'scripts/upgrade.sh')]:
-            content = (self.tree / path).read_bytes()
-            existing = next((a for a in self.api('/releases/' + str(release['id']) + '/assets') if a['name'] == name), None)
-            if existing:
-                require(existing.get('digest') == 'sha256:' + hashlib.sha256(content).hexdigest(), 'Existing release asset differs or lacks digest')
-            else:
-                uploaded = json.loads(request(release['upload_url'].split('{')[0] + '?name=' + name, {**self.headers, 'Content-Type': 'application/octet-stream'}, content, 'POST'))
-                require(uploaded.get('digest') == 'sha256:' + hashlib.sha256(content).hexdigest(), 'Uploaded asset digest could not be verified')
+        remote = {a['name']: a for a in self.api('/releases/' + str(release['id']) + '/assets?per_page=100')}
+        for name, content in assets:
+            asset = remote.get(name)
+            if asset is None:
+                asset = json.loads(request(release['upload_url'].split('{')[0] + '?name=' + name,
+                                           {**self.headers, 'Content-Type': 'application/octet-stream'}, content, 'POST'))
+            require(asset.get('name') == name and asset.get('state') == 'uploaded'
+                    and asset.get('size') == len(content)
+                    and asset.get('digest') == 'sha256:' + hashlib.sha256(content).hexdigest(),
+                    'Release asset name, state, size or digest differs: ' + name)
         self.state['publishedAt'] = release['published_at']; self.save()
 
     def index(self):
@@ -275,7 +300,7 @@ class Publisher:
             value = self.api('/contents/' + path + '?ref=' + remote)
             require(base64.b64decode(value['content']) == (self.tree / path).read_bytes(), 'Published content differs: ' + path)
         for c, i in self.state['images'].items():
-            require(registry(c, self.args.version) == {'digest': i['digest'], 'imageID': i['imageID']}, 'Published image changed')
+            require(registry(c, self.args.version) == {'digest': i['digest'], 'imageID': i.get('configDigest', i['imageID'])}, 'Published image changed')
 
     def execute(self):
         self.work.mkdir(parents=True, exist_ok=True)

@@ -2,11 +2,11 @@
 
 Puppeteer 是基于 Go、React 和 PostgreSQL 的远程运维与审计平台，统一管理资产、远程连接、数据库与网站访问、授权审批、录屏审计、备份和部署任务。
 
-[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [公开镜像版本](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12) · [安装说明](docs/ONE-CLICK-INSTALL.md)
+[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [已发布版本及镜像清单](https://github.com/lifeye-sh/Puppeteer/releases) · [安装说明](docs/ONE-CLICK-INSTALL.md)
 
-## 跨平台发布中心 · beta0.13
+## 小P与跨平台发布
 
-beta0.13 源码和本地 Docker 镜像包含三期发布功能，数据库结构版本为 165，能力版本为 135。公开安装器目前使用 beta0.12 镜像。
+在「帮助文档」中点「问小P」，可以追问当前功能的使用步骤。在工作台告诉小P「帮我把项目发布到测试环境」，它会协助选择项目、部署单元和版本，再带你到发布向导核对目标并确认操作。[beta0.14 更新说明](deploy/production/beta0.14.md)
 
 从 **项目与发布 → 我的项目** 打开项目。在「发布计划」中选定组件、版本和部署环境，创建计划后按部署方式执行。到「发布记录」查看目标资产的结果。首次使用可跟随[四个教学项目](docs/backend/acceptance/PDR-workspace-ux-daily.md)学习如何组合版本、引用项目密钥、做生产审批和追踪回执。
 
@@ -18,13 +18,11 @@ beta0.13 源码和本地 Docker 镜像包含三期发布功能，数据库结构
 | Kubernetes 多集群 | 查看每个集群的部署结果，单独重试失败目标或还原原镜像。[多集群发布](docs/backend/implementation/kubernetes-releases.md) |
 | 发布故障处理 | 授权 AI 分析指定运行的故障，核实回执或执行获准的恢复动作。超出授权的变更需生成新计划并重新审批。[受控修复](docs/backend/implementation/release-ai-repair.md) |
 
-[beta0.13 发布说明](deploy/production/beta0.13.md) · [本地 Docker 升级与回退验证](docs/backend/acceptance/PDR-phase-three-rollout.md)
+[beta0.13 源码候选记录](deploy/production/beta0.13.md) · [本地 Docker 升级与回退验证](docs/backend/acceptance/PDR-phase-three-rollout.md)
 
 ## 公开 Docker 镜像
 
-**beta0.12 测试版**，Linux amd64，数据库 schema 110、能力版本 90。server、web、graphics、renderer 四个组件镜像已发布，安装和升级脚本固定各组件摘要。
-
-本版将安装及轻量资源档位的最低内存统一为 Docker 实际可见的 3.5 GiB，并细化预检失败原因。保留 beta0.11 的签名系统更新、自升级和默认关闭的自动升级。详见[发布说明](deploy/production/beta0.12.md)、[镜像清单](deploy/production/dockerhub-beta0.12.json)和[系统更新说明](docs/SYSTEM-UPDATES.md)。
+平台提供 Linux amd64 的 server、web、graphics 和 renderer 四个组件镜像。打开所需版本的发布页，在附件中下载固定镜像摘要清单和配套安装、升级脚本。已有部署的管理员可以在「系统运维 → 系统更新」检查 Beta 渠道并查看适用条件。[公开版本及附件](https://github.com/lifeye-sh/Puppeteer/releases) · [系统更新说明](docs/SYSTEM-UPDATES.md)
 
 ## 主要功能
 
@@ -58,11 +56,11 @@ sudo bash install-puppeteer.sh --host 192.168.1.100
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lifeye-sh/Puppeteer/main/scripts/upgrade.sh -o upgrade-puppeteer.sh
-sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.12 --check
-sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.12
+sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --check
+sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer
 ```
 
-升级会中断已有连接。beta0.10 及更早安装需要先执行这次脚本升级，接入新版宿主机执行器、冻结配置和独立进度入口；之后在 **系统运维 → 系统更新** 管理未来版本。
+脚本默认使用其中指定的发布版本。升级会中断已有连接。beta0.10 及更早安装需要先通过脚本接入新版宿主机执行器、冻结配置和独立进度入口，之后可在 **系统运维 → 系统更新** 管理未来版本。
 
 自动检查只获取版本信息，自动准备只准备镜像，维护窗口升级需要管理员明确授权版本上限、有效期及停机。网页自升级支持标准 Linux/systemd 受管部署、内部 PostgreSQL 18 和受管本地命名卷；Docker Desktop、外部数据库、WAL 专用布局及 RDP 共享盘等不支持的布局会被拒绝。详见[升级操作与恢复](docs/UPGRADE.md)。
 

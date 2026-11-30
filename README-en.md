@@ -2,11 +2,11 @@
 
 Puppeteer is a remote operations and auditing platform built with Go, React and PostgreSQL. It brings together assets, remote sessions, database and website access, approvals, recordings, backups and deployment tasks.
 
-[简体中文](README.md) · [Project overview (Chinese)](docs/PROJECT-OVERVIEW.md) · [Public image release](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12)
+[简体中文](README.md) · [Project overview (Chinese)](docs/PROJECT-OVERVIEW.md) · [Public releases and image manifests](https://github.com/lifeye-sh/Puppeteer/releases)
 
-## Cross-platform releases in beta0.13
+## Xiao P and cross-platform releases
 
-The beta0.13 source and local Docker build include the third phase of the release center and use database schema 165 and capability revision 135. The public installer currently uses beta0.12 images.
+Open a topic in Help and choose **问小P** to ask about the current step. To prepare a release, tell Xiao P which project and environment to use. The assistant helps you select a deployment unit and version, then opens the release wizard so you can review the targets and confirm the operation. [beta0.14 release notes (Chinese)](deploy/production/beta0.14.md)
 
 Open **项目与发布 → 我的项目** (Projects and releases → My projects) and select a project. Under **发布计划** (Release plans), choose a component, version and target environment. Open the saved plan to deploy, then check **发布记录** (Release history) for each target’s result. The [four example projects](docs/backend/acceptance/PDR-workspace-ux-daily.md) walk through version bundles, project secrets, production approvals and deployment history.
 
@@ -18,13 +18,11 @@ Open **项目与发布 → 我的项目** (Projects and releases → My projects
 | Multi-cluster Kubernetes | Inspect each cluster’s deployment, retry a failed target independently or restore its previous image. [Multi-cluster releases](docs/backend/implementation/kubernetes-releases.md) |
 | Release failures | Authorize AI analysis for one run, verify its receipt or apply an approved recovery action. Changes outside that authorization require a new plan and approval. [Recovery workflow](docs/backend/implementation/release-ai-repair.md) |
 
-[beta0.13 release notes](deploy/production/beta0.13.md) · [Local Docker upgrade and rollback results](docs/backend/acceptance/PDR-phase-three-rollout.md)
+[beta0.13 source candidate notes](deploy/production/beta0.13.md) · [Local Docker upgrade and rollback results](docs/backend/acceptance/PDR-phase-three-rollout.md)
 
 ## Public Docker images
 
-**beta0.12**, a beta release for Linux amd64, uses database schema 110 and capability revision 90. Matching server, web, graphics and renderer images are published with pinned digests.
-
-This release sets the installation and light-profile minimum to 3.5 GiB of Docker-visible memory and reports specific preflight failures. It retains signed self-updates from beta0.11; automatic installation remains disabled by default. See the [release notes](deploy/production/beta0.12.md), [image manifest](deploy/production/dockerhub-beta0.12.json) and [system update guide](docs/SYSTEM-UPDATES.md).
+Each Linux amd64 release includes a manifest with pinned digests for the server, web, graphics and renderer images, plus the matching installation and upgrade scripts. Administrators can open **系统运维 → 系统更新** to check the Beta channel and review deployment compatibility. [Public releases and downloads](https://github.com/lifeye-sh/Puppeteer/releases) · [System update guide](docs/SYSTEM-UPDATES.md)
 
 ## Features
 
@@ -58,8 +56,8 @@ Use the upgrade script for existing managed installations; do not rerun the inst
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lifeye-sh/Puppeteer/main/scripts/upgrade.sh -o upgrade-puppeteer.sh
-sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.12 --check
-sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --version beta0.12
+sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer --check
+sudo bash upgrade-puppeteer.sh --dir /opt/puppeteer
 ```
 
 Upgrades interrupt active connections while preserving keys, named data volumes and component enablement. beta0.10 and earlier installations need this script upgrade once to install the host executor, upgrade-hold configuration and independent progress endpoint. Future releases can then be managed under **系统运维 → 系统更新**.

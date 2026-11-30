@@ -53,7 +53,7 @@ Windows 同样使用该命令，私钥参数可填写带引号的 Windows 绝对
 | images | 推送四个新版本镜像，回读远端 manifest 和配置摘要 |
 | metadata | 生成四镜像发布清单，更新安装器固定摘要及配置来源提交，校验版本一致性并提交 |
 | github | 原子推送发布提交到 main 和版本标签，不使用 force |
-| release | 创建 GitHub 测试版 Release，上传镜像清单、安装和升级脚本 |
+| release | 创建 GitHub 测试版 Release，上传镜像清单、安装和升级脚本，以及从固定摘要服务端镜像导出的 Linux amd64 Agent 和 SHA-256 校验文件 |
 | index | 保留原目录版本条目，新增当前版本，递增序号并签名，最后提交推送更新索引 |
 | verify | 核验远端 main、已提交的索引/脚本字节，以及四个远端镜像摘要 |
 

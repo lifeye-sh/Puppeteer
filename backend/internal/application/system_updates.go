@@ -87,6 +87,25 @@ type upgradeSubmission struct {
 
 func (a *App) registerSystemUpdates(h func(string, func(http.ResponseWriter, *http.Request) error)) {
 	a.registerUpgradeControl(h)
+	h("GET /api/account/update-notice", func(w http.ResponseWriter, r *http.Request) error {
+		if _, err := a.authenticated(r); err != nil {
+			return err
+		}
+		manager, err := a.updates()
+		if err != nil {
+			return err
+		}
+		view := manager.View(Release)
+		notice := map[string]string{}
+		if view.State == "update_available" {
+			latest := view.Releases[0]
+			notice["version"] = latest.Version
+			notice["notesUrl"] = latest.NotesURL
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, http.StatusOK, notice)
+		return nil
+	})
 	admin := func(r *http.Request) error {
 		u, e := a.require(r, "identity.manage")
 		if e != nil {

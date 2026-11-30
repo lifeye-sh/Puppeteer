@@ -20,6 +20,7 @@ import (
 
 func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	_, a, srv := r02Server(t, false)
+	const targetVersion = "beta999.1"
 	admin := loginAs(t, srv, "accept-admin")
 	postID(t, srv, "/api/admin/users", userInput("update-member", nil, nil), admin)
 	member := loginAs(t, srv, "update-member")
@@ -29,11 +30,15 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	}
 	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/check", map[string]any{}, member, origin), 403)
 	expect(t, call(t, srv.URL, "PUT", "/api/admin/updates/settings", map[string]any{}, member, origin), 403)
-	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": "beta0.11"}, member, origin), 403)
+	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": targetVersion}, member, origin), 403)
 	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/tasks", map[string]any{}, member, origin), 403)
 	now := time.Now().UTC()
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
-	release := systemupdate.Release{Version: "beta0.11", Channel: "beta", PublishedAt: now, Platform: "linux/amd64", MinSource: "beta0.10", SchemaVersion: 110, CapabilitiesRevision: 90, NotesURL: "https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.11"}
+	state, err := a.system.State(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := systemupdate.Release{Version: targetVersion, Channel: "beta", PublishedAt: now, Platform: "linux/amd64", MinSource: "beta0.10", SchemaVersion: state.SchemaVersion, CapabilitiesRevision: CapabilitiesRevision, NotesURL: "https://github.com/lifeye-sh/Puppeteer/releases/tag/" + targetVersion}
 	for _, c := range []string{"server", "web", "graphics", "renderer"} {
 		d := "sha256:" + strings.Repeat("a", 64)
 		release.Images = append(release.Images, systemupdate.Image{Component: c, Digest: d, PinnedReference: "cloners/puppeteer-" + c + "@" + d})
@@ -45,12 +50,23 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 		t.Fatal(e)
 	}
 	a.updateManager = m
+	const noticePath = "/api/account/update-notice"
+	expect(t, call(t, srv.URL, "GET", noticePath, nil, nil, origin), 401)
+	if notice := object(t, call(t, srv.URL, "GET", noticePath, nil, member, origin)); len(notice) != 0 || !m.Due() {
+		t.Fatal("reading the notice initiated a check or returned an unverified release", notice)
+	}
 	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/check", map[string]any{}, admin, origin), 200)
+	for _, session := range []*http.Cookie{member, admin} {
+		notice := object(t, call(t, srv.URL, "GET", noticePath, nil, session, origin))
+		if len(notice) != 2 || notice["version"] != targetVersion || notice["notesUrl"] != release.NotesURL {
+			t.Fatal("expected only the signed version and release notes", notice)
+		}
+	}
 	got := object(t, call(t, srv.URL, "GET", "/api/admin/updates", nil, admin, origin))
 	if got["updates"].(map[string]any)["state"] != "update_available" {
 		t.Fatal(got)
 	}
-	preflight := object(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": "beta0.11"}, admin, origin))
+	preflight := object(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": targetVersion}, admin, origin))
 	if preflight["passed"] != false || preflight["automaticInstall"] != false {
 		t.Fatal("missing runner passed", preflight)
 	}
@@ -88,7 +104,7 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	})}
 	go host.Serve(listener)
 	t.Cleanup(func() { host.Close() })
-	body := map[string]any{"id": strings.Repeat("a", 32), "version": "beta0.11", "layoutDigest": strings.Repeat("b", 64), "generation": 0, "confirmedStop": true, "password": "wrong"}
+	body := map[string]any{"id": strings.Repeat("a", 32), "version": targetVersion, "layoutDigest": strings.Repeat("b", 64), "generation": 0, "confirmedStop": true, "password": "wrong"}
 	bad := call(t, srv.URL, "POST", "/api/admin/updates/tasks", body, admin, origin)
 	if bad.status == 202 || calls.Load() != 0 {
 		t.Fatal("invalid proof dispatched upgrade")
@@ -118,7 +134,7 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	expect(t, call(t, srv.URL, "GET", "/api/admin/updates/task", nil, admin, origin), 200)
 	policy := systemupdate.DefaultAutomation()
 	policy.Mode = "window"
-	policy.MaxVersion = "beta0.11"
+	policy.MaxVersion = targetVersion
 	policy.ExpiresAt = time.Now().Add(time.Hour)
 	automation := map[string]any{"policy": policy, "password": testPassword, "confirmedStop": true}
 	expect(t, call(t, srv.URL, "PUT", "/api/admin/updates/automation", automation, member, origin), 403)
@@ -149,7 +165,10 @@ func TestSystemUpdatesAuthorizationAndCompatibility(t *testing.T) {
 	settings := map[string]any{"revision": 1, "channel": "stable", "autoCheck": false, "intervalHours": 24}
 	expect(t, call(t, srv.URL, "PUT", "/api/admin/updates/settings", settings, admin, origin), 200)
 	expect(t, call(t, srv.URL, "PUT", "/api/admin/updates/settings", settings, admin, origin), 409)
-	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": "beta0.11"}, admin, origin), 422)
+	expect(t, call(t, srv.URL, "POST", "/api/admin/updates/preflight", map[string]any{"version": targetVersion}, admin, origin), 422)
+	if notice := object(t, call(t, srv.URL, "GET", noticePath, nil, member, origin)); len(notice) != 0 {
+		t.Fatal("an empty channel produced an update notice", notice)
+	}
 	settings["revision"] = float64(2)
 	settings["arbitraryScript"] = "id"
 	expect(t, call(t, srv.URL, "PUT", "/api/admin/updates/settings", settings, admin, origin), 400)

@@ -11,6 +11,7 @@ import {clearCurrentUser} from '@/utils/permission';
 import './backend-layout.css';
 import {navigationLocation, visibleNavigation} from './backend-navigation';
 import BackendAIFloating from './BackendAIFloating';
+import BackendUpdateNotice from './BackendUpdateNotice';
 import {AskManualContext, type ManualQuestionHandle} from '../help/manual-question-context';
 import HelpLink from '@/components/HelpLink';
 
@@ -58,6 +59,7 @@ function ManagementShell({children}:{children:ReactNode}) {
                     </div>
                 </header>
                 <div className="nt-management-content">{error&&<Alert type="error" title={error} closable onClose={()=>setError('')}/>}
+                    {pathname !== '/system-updates' && <BackendUpdateNotice key={`${runtime.instanceId}:${account.id}`}/>}
                     <AskManualContext.Provider value={capabilities.features['ai.chat']?.state==='available' ? topic=>assistant.current?.askAbout(topic) : null}>{children}</AskManualContext.Provider>
                 </div>
                 <footer className="nt-management-footer">{brandName} <span>·</span> {branding.data?.copyright??'运维管理平台'} {branding.data?.icp&&<><span>·</span> {branding.data.icp}</>} <span>·</span> {runtime.release}</footer>
