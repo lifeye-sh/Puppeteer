@@ -2,7 +2,7 @@
 # Puppeteer beta0.11, fresh Linux amd64 deployment. Never replaces existing secrets/data.
 set -Eeuo pipefail
 umask 077
-revision=cc1032dec57ce468d86f5f5e117f40209a995344
+revision=4d47a99fadc77542aca36a9a527e8e57e07f2659
 version=beta0.14
 install_dir=/opt/puppeteer
 project=puppeteer
@@ -226,10 +226,10 @@ PUPPETEER_CONFIG_DIR=$config
 PUPPETEER_ORIGIN=$origin
 PUPPETEER_BIND=$bind
 PUPPETEER_HTTPS_PORT=$port
-PUPPETEER_SERVER_IMAGE=cloners/puppeteer-server@sha256:d0c3a23525b35b08593e760c4e65d6bf92894cf3afa740be5bdbc97b6fe9a7dd
-PUPPETEER_WEB_IMAGE=cloners/puppeteer-web@sha256:bb73be21c77d7e0708adefc0a05f0ef142223122d1bb54660516b757be12b665
-PUPPETEER_GRAPHICS_IMAGE=cloners/puppeteer-graphics@sha256:cd88689a99b18aa4c7fd817c81c16b5d3222d1c5e091c539a6e96cd6f73cb6b0
-PUPPETEER_RENDERER_IMAGE=cloners/puppeteer-renderer@sha256:6cd3004cb085632578b80c3264fe630c64da7def36a1d889a3cdb75c95bd8fad
+PUPPETEER_SERVER_IMAGE=cloners/puppeteer-server@sha256:fc523c3e069ad4a89546f102f9bf21ea0c3adc4e54a43e738265fa5f090499ed
+PUPPETEER_WEB_IMAGE=cloners/puppeteer-web@sha256:df0d629234cbc533774f1e3c9704e034dca5328e9c5bc41a58bf4ef6280da204
+PUPPETEER_GRAPHICS_IMAGE=cloners/puppeteer-graphics@sha256:cd622d8171ca64762b0424519cbb352b6b67cb49f449eb5fd74d113eb274a2e9
+PUPPETEER_RENDERER_IMAGE=cloners/puppeteer-renderer@sha256:85819202b8a4575f10671560a168917946d17b2d9750cb2e4136c7c2facac211
 ENV
 printf '#!/usr/bin/env bash\nset -euo pipefail\nexec docker compose --env-file %q -p %q -f %q ' "$config/production.env" "$project" "$install_dir/compose.yaml" > "$install_dir/puppeteerctl"
 if (( ! core )); then printf '%s %q ' '-f' "$install_dir/services.yaml" >> "$install_dir/puppeteerctl"; fi

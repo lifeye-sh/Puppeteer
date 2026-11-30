@@ -1,11 +1,11 @@
 {
   "product": "Puppeteer",
   "version": "beta0.14",
-  "channel": "source-candidate",
+  "channel": "beta",
   "platform": "linux/amd64",
   "schemaVersion": 165,
   "capabilitiesRevision": 135,
-  "containerImagesPublished": false,
-  "publishedImageVersion": "beta0.12",
+  "containerImagesPublished": true,
+  "publishedImageVersion": "beta0.14",
   "releaseNotes": "deploy/production/beta0.14.md"
 }

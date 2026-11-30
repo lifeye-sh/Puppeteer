@@ -1,0 +1,34 @@
+{
+  "product": "Puppeteer",
+  "version": "beta0.14",
+  "sourceCheckout": "4d47a99fadc77542aca36a9a527e8e57e07f2659",
+  "platform": "linux/amd64",
+  "schemaVersion": 165,
+  "capabilitiesRevision": 135,
+  "images": [
+    {
+      "component": "server",
+      "reference": "cloners/puppeteer-server:beta0.14",
+      "digest": "sha256:fc523c3e069ad4a89546f102f9bf21ea0c3adc4e54a43e738265fa5f090499ed",
+      "pinnedReference": "cloners/puppeteer-server@sha256:fc523c3e069ad4a89546f102f9bf21ea0c3adc4e54a43e738265fa5f090499ed"
+    },
+    {
+      "component": "web",
+      "reference": "cloners/puppeteer-web:beta0.14",
+      "digest": "sha256:df0d629234cbc533774f1e3c9704e034dca5328e9c5bc41a58bf4ef6280da204",
+      "pinnedReference": "cloners/puppeteer-web@sha256:df0d629234cbc533774f1e3c9704e034dca5328e9c5bc41a58bf4ef6280da204"
+    },
+    {
+      "component": "graphics",
+      "reference": "cloners/puppeteer-graphics:beta0.14",
+      "digest": "sha256:cd622d8171ca64762b0424519cbb352b6b67cb49f449eb5fd74d113eb274a2e9",
+      "pinnedReference": "cloners/puppeteer-graphics@sha256:cd622d8171ca64762b0424519cbb352b6b67cb49f449eb5fd74d113eb274a2e9"
+    },
+    {
+      "component": "renderer",
+      "reference": "cloners/puppeteer-renderer:beta0.14",
+      "digest": "sha256:85819202b8a4575f10671560a168917946d17b2d9750cb2e4136c7c2facac211",
+      "pinnedReference": "cloners/puppeteer-renderer@sha256:85819202b8a4575f10671560a168917946d17b2d9750cb2e4136c7c2facac211"
+    }
+  ]
+}
