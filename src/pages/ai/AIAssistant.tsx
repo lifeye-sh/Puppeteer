@@ -3,7 +3,6 @@ import {type CSSProperties, useEffect, useRef, useState} from 'react';
 import {
     App,
     Button,
-    Checkbox,
     Drawer,
     Dropdown,
     Empty,
@@ -144,7 +143,6 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
     const [historySearch, setHistorySearch] = useState('');
     const [loadingConversationId, setLoadingConversationId] = useState('');
     const [submittingDecisionId, setSubmittingDecisionId] = useState('');
-    const [rememberApproval, setRememberApproval] = useState(false);
     const [editingMessageId, setEditingMessageId] = useState('');
     const [editConfirmOpen, setEditConfirmOpen] = useState(false);
     const [activeModel, setActiveModel] = useState('');
@@ -320,7 +318,6 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                 }
                 if (!['reviewing', 'awaiting_approval'].includes(event.execution.state)) {
                     setSubmittingDecisionId('');
-                    setRememberApproval(false);
                 }
             } else if (event.type === 'retrying') {
                 next = stopStreaming(next);
@@ -442,7 +439,7 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
 
     const respondToTool = (executionId: string, approved: boolean) => {
         if (submittingDecisionId === executionId) return;
-        if (sendMessage({type: 'tool_decision', executionId, decision: approved ? 'approve' : 'reject', remember: approved && rememberApproval})) {
+        if (sendMessage({type: 'tool_decision', executionId, decision: approved ? 'approve' : 'reject', remember: false})) {
             setSubmittingDecisionId(executionId);
         }
     };
@@ -588,6 +585,9 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                     <div className="flex min-w-0 items-center justify-between gap-2">{assistantTitle}{assistantActions}</div>
                 </div>
             ) : null}
+            <p className="m-0 shrink-0 border-b border-amber-300/40 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
+                {t('ai_assistant.legacy_approval_policy')}
+            </p>
             <MessageList
                 showHostInfo={!embedded && !drawer}
                 displayLevel={preferences.displayLevel}
@@ -610,9 +610,6 @@ const AIAssistant = ({open = true, drawer = false, drawerPlacement = 'right', dr
                         <div className="min-w-0 flex-1 truncate text-xs font-medium text-amber-700 dark:text-amber-300">{t('ai_assistant.command_confirm')}</div>
                         <Button size="small" loading={submittingDecisionId === pendingTool.execution.executionId} onClick={() => respondToTool(pendingTool.execution.executionId, false)}>{t('ai_assistant.reject')}</Button>
                         <Button size="small" type="primary" loading={submittingDecisionId === pendingTool.execution.executionId} onClick={() => respondToTool(pendingTool.execution.executionId, true)}>{t('ai_assistant.approve')}</Button>
-                    </div>
-                    <div className="mt-1 pl-6">
-                        <Checkbox checked={rememberApproval} onChange={event => setRememberApproval(event.target.checked)}>{t('ai_assistant.remember_approval')}</Checkbox>
                     </div>
                 </div>
             ) : null}

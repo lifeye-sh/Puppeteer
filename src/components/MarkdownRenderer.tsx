@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 interface MarkdownRendererProps {
     text: string;
     isMobile?: boolean;
+    components?: Components;
 }
 
 const headingClass = 'font-bold first:mt-0';
@@ -15,7 +16,7 @@ const headingClass = 'font-bold first:mt-0';
  * 支持 GFM 表格、删除线、任务列表等扩展语法，
  * 组件样式与 AI 助手气泡的深浅色风格保持一致。
  */
-export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ text, isMobile = false }) => {
+export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ text, isMobile = false, components: overrides }) => {
     const components: Components = {
         h1: ({node: _node, ...props}) => <h1 className={cn(headingClass, 'mt-4 mb-3', isMobile ? 'text-base' : 'text-xl')} {...props}/>,
         h2: ({node: _node, ...props}) => <h2 className={cn(headingClass, 'mt-3 mb-2', isMobile ? 'text-sm' : 'text-lg')} {...props}/>,
@@ -41,6 +42,7 @@ export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ text, isMobi
         hr: ({node: _node, ...props}) => <hr className="my-4 border-gray-200 dark:border-white/10" {...props}/>,
         img: ({node: _node, ...props}) => <img className="max-w-full rounded" {...props}/>,
         input: ({node: _node, ...props}) => <input className="mr-1 align-middle accent-blue-500" {...props}/>,
+        ...overrides,
     };
 
     return (

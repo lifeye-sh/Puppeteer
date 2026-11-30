@@ -2,9 +2,23 @@
 
 Puppeteer 是基于 Go、React 和 PostgreSQL 的远程运维与审计平台，统一管理资产、远程连接、数据库与网站访问、授权审批、录屏审计、备份和部署任务。
 
-[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [发布版本](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.11) · [安装说明](docs/ONE-CLICK-INSTALL.md)
+[English](README-en.md) · [项目概览](docs/PROJECT-OVERVIEW.md) · [公开镜像版本](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12) · [安装说明](docs/ONE-CLICK-INSTALL.md)
 
-## 当前版本
+## 跨平台发布中心 · beta0.13
+
+beta0.13 源码和本地 Docker 镜像包含三期发布功能，数据库结构版本为 165，能力版本为 135。公开安装器目前使用 beta0.12 镜像。
+
+从 **项目与发布 → 我的项目** 打开项目。在「发布计划」中选定组件、版本和部署环境，创建计划后按部署方式执行。到「发布记录」查看目标资产的结果。首次使用可跟随[四个教学项目](docs/backend/acceptance/PDR-workspace-ux-daily.md)学习如何组合版本、引用项目密钥、做生产审批和追踪回执。
+
+| 任务 | 在计划中可以做什么 |
+| --- | --- |
+| Windows 桌面软件 | 分批发放安装包、查看每台终端的结果，在已授权用户会话中启动应用。[桌面分发](docs/backend/implementation/desktop-distribution-batches.md) |
+| 蓝绿发布 | 分步将请求切到新版，查看健康、错误率和响应时间，超过阈值时将流量切回旧版。[流量切换](docs/backend/implementation/release-traffic.md) |
+| Windows 容器 | 检查主机与镜像是否兼容，按镜像摘要部署，验证健康并回滚。[容器发布](docs/backend/implementation/windows-containers.md) |
+| Kubernetes 多集群 | 查看每个集群的部署结果，单独重试失败目标或还原原镜像。[多集群发布](docs/backend/implementation/kubernetes-releases.md) |
+| 发布故障处理 | 授权 AI 分析指定运行的故障，核实回执或执行获准的恢复动作。超出授权的变更需生成新计划并重新审批。[受控修复](docs/backend/implementation/release-ai-repair.md) |
+
+## 此开发分支原有的发布配置
 
 **beta0.11 测试版**，Linux amd64，数据库 schema 110、能力版本 90。server、web、graphics、renderer 四个组件镜像已发布，安装和升级脚本固定各组件摘要。
 
@@ -34,7 +48,7 @@ sudo bash install-puppeteer.sh --host 192.168.1.100
 
 完成后访问 `https://服务器IP/setup` 创建管理员，无预置账号或密码。默认生成自签名 HTTPS 证书；证书、端口和管理命令见[一键安装说明](docs/ONE-CLICK-INSTALL.md)。新安装默认配置绑定本机的 MySQL/PostgreSQL 代理端口，远程访问配置见安装说明。
 
-资源档位提供 2 核/4 GiB、4 核/8 GiB、8 核/16 GiB 的部署预算目标，不是固定并发容量承诺。桌面分辨率、录屏及备份负载会影响实际资源需求，见[资源优化与验收边界](docs/RESOURCE-OPTIMIZATION.md)。
+安装及轻量档最低要求为 2 核、Docker 实际可见内存 3.5 GiB。资源档位提供 2 核/4 GiB、4 核/8 GiB、8 核/16 GiB 的部署预算目标，不是固定并发容量承诺。桌面分辨率、录屏及备份负载会影响实际资源需求，见[资源优化与验收边界](docs/RESOURCE-OPTIMIZATION.md)。
 
 ## 已有部署升级
 
@@ -60,6 +74,7 @@ beta0.11 已通过实际发布镜像的隔离 Linux/systemd 全组件新安装�
 
 ## 文档导航
 
+- [中文系统操作手册](docs/manual/README.md)（登录后可从主界面右上角的「帮助文档」搜索和阅读）
 - [项目概览与组件职责](docs/PROJECT-OVERVIEW.md)
 - [系统更新与自升级](docs/SYSTEM-UPDATES.md)
 - [自动部署执行器](docs/AUTO-DEPLOYMENT.md) · [配置功能范围](docs/CONFIGURATION-AUTOMATION-ROADMAP.md) · [P2 专项运维](docs/OPERATIONS-AUTO-DEPLOYMENT.md)
@@ -68,6 +83,10 @@ beta0.11 已通过实际发布镜像的隔离 Linux/systemd 全组件新安装�
 - [后端运行说明](backend/README.md) · [后端设计](docs/backend/README.md) · [历史开发与验收](docs/backend/migration-rounds.md)
 
 ## 开发与发布
+
+发布维护者可使用[一键发布工具](docs/RELEASING.md)，串联版本准备、回归、四组件镜像、GitHub Release 和签名更新索引，支持阶段记录与受保护续跑。
+
+执行 `npm run release:web` 可打开本机 Web 发布控制台，填写参数、预检后确认发布，并查看进度和失败原因。
 
 生产部署使用 `deploy/production`；`backend/compose.yaml` 用于开发验收。源码版本见 [VERSION](VERSION)，发布状态见[版本元数据](deploy/production/source-release.json)。
 

@@ -199,23 +199,30 @@ func (a *App) aiToolPropose(w http.ResponseWriter, r *http.Request) error {
 	var args struct {
 		Command string `json:"command"`
 		Path    string `json:"path"`
-		Content string `json:"content"`
+		Content *string `json:"content"`
 	}
 	d := json.NewDecoder(bytes.NewReader(in.Arguments))
 	d.DisallowUnknownFields()
 	if d.Decode(&args) != nil {
 		return fault.Invalid
 	}
-	if (in.Name == "asset_inspect" || in.Name == "audit_commands" || in.Name == "system_update_status") && (args.Command != "" || args.Path != "" || args.Content != "") {
+	if in.Name == "file_write" && args.Content == nil {
 		return fault.Invalid
 	}
-	if in.Name == "session_command" && (args.Path != "" || args.Content != "") {
+	var content string
+	if args.Content != nil {
+		content = *args.Content
+	}
+	if (in.Name == "asset_inspect" || in.Name == "audit_commands" || in.Name == "system_update_status") && (args.Command != "" || args.Path != "" || content != "") {
+		return fault.Invalid
+	}
+	if in.Name == "session_command" && (args.Path != "" || content != "") {
 		return fault.Invalid
 	}
 	if (in.Name == "file_read" || in.Name == "file_write") && args.Command != "" {
 		return fault.Invalid
 	}
-	if in.Name == "file_read" && args.Content != "" {
+	if in.Name == "file_read" && content != "" {
 		return fault.Invalid
 	}
 
@@ -268,7 +275,7 @@ func (a *App) aiToolPropose(w http.ResponseWriter, r *http.Request) error {
 		}
 		v.Arguments.Path = args.Path
 		if in.Name == "file_write" {
-			if len(args.Content) > 8192 || !utf8.ValidString(args.Content) || strings.ContainsRune(args.Content, 0) {
+			if len(content) > 8192 || !utf8.ValidString(content) || strings.ContainsRune(content, 0) {
 				return fault.Invalid
 			}
 			raw, e := a.aiUseCase(r, "/api/sessions/"+c.ContextID+"/files/read?text=true&path="+url.QueryEscape(args.Path), "GET", nil, c.ContextID, "", a.fileRead)
@@ -282,7 +289,7 @@ func (a *App) aiToolPropose(w http.ResponseWriter, r *http.Request) error {
 			if json.Unmarshal([]byte(raw), &original) != nil || len(original.Content) > 16384 {
 				return fault.Invalid
 			}
-			v.Arguments.Content = args.Content
+			v.Arguments.Content = content
 			v.Arguments.ExpectedHash = original.Hash
 			v.Arguments.Before = original.Content
 		}

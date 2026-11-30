@@ -42,13 +42,14 @@ interface UnitPlansProps {
     initialPlanId?: string;
     initialCreate?: boolean;
     initialVersionId?: string;
+    initialName?: string;
     execution?: string;
     executionKind?: string;
     onSelectPlan?: (id?: string) => void;
     onClose: () => void;
 }
 
-export default function UnitPlansPanel({projectId, unitId, initialPlanId, initialCreate, initialVersionId, execution, executionKind, onSelectPlan, onClose}: UnitPlansProps) {
+export default function UnitPlansPanel({projectId, unitId, initialPlanId, initialCreate, initialVersionId, initialName, execution, executionKind, onSelectPlan, onClose}: UnitPlansProps) {
     const {account, capabilities} = useBackendRuntime();
     const client = useQueryClient();
     const key = ['project-release-plans', account.id, projectId];
@@ -90,7 +91,8 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
     ]);
     const create = async () => {
         const values = await form.validateFields();
-        if (!unit || !component || !environment || !version.data || version.data.id !== values.releaseVersionId || readOnly || atLimit || busy) return;
+        if (!creating || !unit || !component || !environment || !version.data || version.data.id !== values.releaseVersionId ||
+            !compatible || !targetsAllowed || !runtimeConfigured || version.error || readOnly || atLimit || busy) return;
         if (creating === 'promotion' && !values.promotionSourcePlanId) return;
         setBusy(true); setError('');
         try {
@@ -115,7 +117,7 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
             <Button disabled={busy} loading={query.isFetching} onClick={() => void refresh()}>刷新</Button>
             <Typography.Text type="secondary">项目计划 {query.data?.items.length ?? 0} / {query.data?.maxCount ?? 100}</Typography.Text>
         </Space>
-        {creating && <Form form={form} initialValues={{releaseVersionId: initialVersionId}} layout="vertical" disabled={readOnly || busy} onFinish={() => void create()}>
+        {creating && <Form form={form} initialValues={{releaseVersionId: initialVersionId, name: initialName}} layout="vertical" disabled={readOnly || busy} onFinish={() => void create()}>
             <Form.Item name="name" label="计划标识" extra="项目内唯一，保存后不可修改。" rules={[{required: true}, {pattern: /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/, message: '使用 1–64 位字母、数字、点、下划线或连字符，以字母或数字开头'}]}><Input maxLength={64} placeholder="例如 api-test-1.0.0"/></Form.Item>
             {creating === 'promotion' && <Form.Item name="promotionSourcePlanId" label="测试或预发布源计划" rules={[{required:true, message:'请选择源计划'}]} extra="保存时核对源计划全部目标的成功发布回执。生产草案沿用相同制品，执行前须取得生产环境审批。">
                 <Select placeholder="选择同组件、同平台和同运行方式的源计划" options={promotionSources.map(plan => ({value:plan.id,label:plan.name}))} onChange={id => form.setFieldValue('releaseVersionId', promotionSources.find(plan => plan.id === id)?.releaseVersionId)}/>
@@ -124,7 +126,7 @@ export default function UnitPlansPanel({projectId, unitId, initialPlanId, initia
             <Descriptions column={2} items={[
                 {key: 'component', label: '组件', children: component?.name}, {key: 'environment', label: '环境', children: environment?.name},
                 {key: 'os', label: '平台', children: `${unit?.targetOS} / ${unit?.targetArch}`}, {key: 'mode', label: '运行方式', children: unit?.mode},
-                {key: 'targets', label: '目标资产', children: targets.data?.items.length ?? 0}, {key: 'runtime', label: '运行配置', children: runtimeConfigured ? '已定义或无需基础运行配置' : '尚未定义'},
+                {key: 'targets', label: '目标资产', children: targets.data?.items.map(target => target.asset?.name ?? '目标不可见').join('、') || '尚未关联'}, {key: 'runtime', label: '运行配置', children: runtimeConfigured ? '已定义或无需基础运行配置' : '尚未定义'},
             ]}/>
             {atLimit && query.data && <Alert type="warning" title="项目计划数已到上限，清理不再使用的计划后可继续。"/>}
             {!targetsAllowed && <Alert style={{marginBlock: 8}} type="warning" title="请先关联至少一台资产，并确保你仍有权访问全部目标。"/>}

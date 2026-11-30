@@ -58,6 +58,7 @@
     "10034": "Contact changes require verification."
   },
   "general": {
+    "help_manual": "Help manual",
     "created_at": "Created At",
     "updated_at": "Updated At",
     "expired_at": "Expires At",
@@ -212,7 +213,7 @@
       "label": "Dashboard"
     },
     "ai": {
-      "label": "AI Assistant"
+      "label": "AI Assistant (Legacy)"
     },
     "resource": {
       "label": "Resources",
@@ -3114,18 +3115,19 @@
   },
   "ai_assistant": {
     "scroll_to_bottom": "Scroll to bottom",
-    "title": "AI Assistant",
+    "title": "AI Assistant (Legacy)",
+    "legacy_approval_policy": "The legacy service follows platform and host policies. Automatic mode can modify or delete files without asking. If you need to approve each action, ask your administrator to verify that the target host uses strict mode.",
     "model": "Conversation model",
     "model_unavailable": "No model available",
     "history": "History",
     "new_chat": "New Chat",
     "connection_error": "AI connection failed",
     "unknown_error": "AI request failed",
-    "empty": "Ask a question to start",
+    "empty": "Describe what you’re trying to do or where you’re stuck.",
     "placeholder": "Ask a question. Shift + Enter for newline",
     "command_confirm": "Confirm this action",
-    "command_shortcut_hint": "Enter to run, Esc to reject",
-    "pending_placeholder": "Press Enter to run or Esc to reject",
+    "command_shortcut_hint": "Review the action, then choose Run or Reject",
+    "pending_placeholder": "Review the action, then choose Run or Reject",
     "approve": "Run",
     "reject": "Reject",
     "send": "Send",
@@ -3157,7 +3159,6 @@
     "cache_creation_tokens": "Cache creation {{count}}",
     "cache_request_count": "{{count}} requests",
     "compact": "Compact context",
-    "remember_approval": "Do not ask again for the same command in this conversation (commands only)",
     "failed": "Failed to send",
     "send_now": "Send now",
     "editing_message": "Editing a previous message",

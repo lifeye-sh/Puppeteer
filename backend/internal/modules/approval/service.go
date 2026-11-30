@@ -2,9 +2,13 @@ package approval
 
 import (
 	"context"
+	"errors"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"puppeteer/backend/internal/platform/fault"
 	"puppeteer/backend/internal/platform/postgres"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -112,18 +116,61 @@ func (s *Service) Get(ctx context.Context, id string, lock bool) (v Request, e e
 	e = s.db.Row(ctx, q, id).Scan(&v.ID, &v.ActorID, &v.ResourceID, &v.ScopeID, &v.Reason, &v.Duration, &v.RequestedStart, &v.Status, &v.ReviewerID, &v.DecisionReason, &v.GrantID, &v.StartsAt, &v.ExpiresAt, &v.Version, &v.CreatedAt, &v.DecidedAt)
 	return
 }
-func (s *Service) Submit(ctx context.Context, v Request) (string, error) {
+
+// A client key names one application per actor. Historic clients keep server-generated IDs.
+func submissionID(actor, key string) string {
+	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("puppeteer/access-request/"+actor+"/"+strings.ToLower(key))).String()
+}
+
+func (s *Service) Submission(ctx context.Context, actor, key string, serialize bool) (Request, error) {
+	id := submissionID(actor, key)
+	if serialize {
+		// Serialize the initial lookup, insert, notification and audit in the caller's transaction.
+		if _, err := s.db.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtextextended($1,24))", id); err != nil {
+			return Request{}, err
+		}
+	}
+	v, err := s.Get(ctx, id, false)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Request{}, nil
+	}
+	if err == nil && v.ActorID != actor {
+		return Request{}, fault.Denied
+	}
+	return v, err
+}
+
+func (v Request) MatchesSubmission(in Request) bool {
+	start := in.RequestedStart.Truncate(time.Microsecond)
+	if start.IsZero() {
+		// An immediate start and created_at both use the same database transaction timestamp.
+		start = v.CreatedAt
+	}
+	return strings.EqualFold(v.ScopeID, in.ScopeID) && strings.EqualFold(v.ResourceID, in.ResourceID) &&
+		v.Reason == in.Reason && v.Duration == in.Duration && v.RequestedStart.Equal(start)
+}
+
+func (s *Service) Submit(ctx context.Context, v Request, key string) (string, error) {
 	if len(v.Reason) == 0 || len(v.Reason) > 2000 || v.Duration < 1 || v.Duration > 10080 {
 		return "", fault.Invalid
 	}
-	if v.RequestedStart.IsZero() {
-		v.RequestedStart = time.Now()
+	var start *time.Time
+	if !v.RequestedStart.IsZero() {
+		now := time.Now()
+		if v.RequestedStart.Before(now.Add(-time.Minute)) || v.RequestedStart.After(now.Add(7*24*time.Hour)) {
+			return "", fault.Invalid
+		}
+		start = &v.RequestedStart
 	}
-	if v.RequestedStart.Before(time.Now().Add(-time.Minute)) || v.RequestedStart.After(time.Now().Add(7*24*time.Hour)) {
-		return "", fault.Invalid
+	var id *string
+	if key != "" {
+		value := submissionID(v.ActorID, key)
+		id = &value
 	}
-	e := s.db.Row(ctx, "INSERT INTO access_requests(actor_id,resource_id,scope_id,reason,duration_minutes,requested_start) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::text", v.ActorID, v.ResourceID, v.ScopeID, v.Reason, v.Duration, v.RequestedStart).Scan(&v.ID)
-	return v.ID, e
+	err := s.db.Row(ctx, `INSERT INTO access_requests(id,actor_id,resource_id,scope_id,reason,duration_minutes,requested_start)
+		VALUES(COALESCE($1::uuid,gen_random_uuid()),$2,$3,$4,$5,$6,COALESCE($7::timestamptz,now())) RETURNING id::text`,
+		id, v.ActorID, v.ResourceID, v.ScopeID, v.Reason, v.Duration, start).Scan(&v.ID)
+	return v.ID, err
 }
 func (s *Service) Decide(ctx context.Context, v Request, status, reviewer, reason, grant string, start, end *time.Time) error {
 	if !((v.Status == "pending" && (status == "approved" || status == "rejected" || status == "cancelled")) || (v.Status == "approved" && (status == "expired" || status == "cancelled"))) {

@@ -1,9 +1,10 @@
 import Modal, {FormTabs} from './BackendFormModal';
 import {Alert, Button, Card, Checkbox, Form, Input, InputNumber, Popconfirm, Select, Space, Table, Tag, Typography, Upload, Tree, Popover, Descriptions} from 'antd';
 import {useQuery, useQueryClient} from '@tanstack/react-query';
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import requests from '@/api/core/requests';
 import {useBackendRuntime} from '@/hook/BackendRuntimeContext';
+import AssetConnectionGuide, {type ConnectionGuideHandle} from './AssetConnectionGuide';
 import BackendRDPCertificate from './BackendRDPCertificate';
 import BackendHostKey from './BackendHostKey';
 import BackendCreateCredential from './BackendCreateCredential';
@@ -21,13 +22,16 @@ const api='/admin/';
 function useChanges(){const client=useQueryClient();const [error,setError]=useState('');const [busy,setBusy]=useState(false);return {error,busy,setError,run:async(fn:()=>Promise<void>)=>{setError('');setBusy(true);try{await fn();await client.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith('r03-')})}catch(e){setError((e as Error).message)}finally{setBusy(false)}}}}
 function download(name:string,data:unknown){const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
 export default function BackendResourcesPage({kind}:{kind:'assets'|'credentials'|'grants'|'portal'}){
+ const {account,runtime}=useBackendRuntime();
  const titles={assets:'资产',credentials:'授权凭据',grants:'资源授权',portal:'我的资产'};
  return <section className="nt-page">{(kind==='credentials'||kind==='grants')&&<Typography.Title level={2}>{titles[kind]}</Typography.Title>}
-  {kind==='credentials'?<Credentials/>:kind==='grants'?<Grants/>:<Assets portal={kind==='portal'}/>}
+  {kind==='credentials'?<Credentials/>:kind==='grants'?<Grants/>:<Assets key={runtime.instanceId+':'+account.id+':'+kind} portal={kind==='portal'}/>}
  </section>;
 }
 function Assets({portal}:{portal:boolean}){
- const {account,capabilities}=useBackendRuntime();const graphicsAvailable=capabilities.features['session.graphics']?.state==='available';const admin=!portal&&account.actions?.includes('identity.manage');const {error,busy,run}=useChanges();
+ const {account,capabilities,runtime}=useBackendRuntime();const graphicsAvailable=capabilities.features['session.graphics']?.state==='available';const admin=!portal&&account.actions?.includes('identity.manage');const {error,busy,run}=useChanges();
+ const guide=useRef<ConnectionGuideHandle>(null);
+ const [searchReset,setSearchReset]=useState(0);
  const [creatingCredential,setCreatingCredential]=useState(false);
  const [pageSize,setPageSize]=useState(10),[showGroups,setShowGroups]=useState(true),[manageGroups,setManageGroups]=useState(false);
  const [page,setPage]=useState(1),[search,setSearch]=useState(''),[group,setGroup]=useState(''),[tag,setTag]=useState('');
@@ -46,7 +50,11 @@ function Assets({portal}:{portal:boolean}){
  const groupRows=(portal?facets.data?.groups:groups.data)??[];
  const groupNodes=(parent:string,depth=0):GroupNode[]=>depth>20?[]:groupRows.filter(g=>(g.parentId||'')===parent||(parent===''&&g.parentId&&!groupRows.some(p=>p.id===g.parentId))).map(g=>({key:g.id,title:g.name,icon:<Folder size={13}/>,children:groupNodes(g.id,depth+1)}));
  const tags=Array.from(new Set([...(facets.data?.tags??[]),...(list.data?.items??[]).flatMap(a=>a.tags),...(tag?[tag]:[])])).sort();
- const showDetail=(v:Asset)=>void run(async()=>setDetail(await requests.get(`${portal?'/portal/assets/':api+'assets/'}${v.id}`,{errorMode:'local'})));
+ const resetFilters=()=>{setGroup('');setTag('');setSearch('');setPage(1);setSearchReset(value=>value+1)};
+ const showDetail=(v:Asset)=>void run(async()=>{
+  setDetail(await requests.get<Asset>(`${portal?'/portal/assets/':api+'assets/'}${v.id}`,{errorMode:'local'}));
+  guide.current?.viewedDetails();
+ });
  return <>
  {(error||list.isError||groups.isError||facets.isError)&&<Alert type="error" showIcon title={error||list.error?.message||groups.error?.message||facets.error?.message}/>}{probe&&<Alert closable onClose={()=>setProbe('')} type="info" title={probe}/>}
  <div className={`nt-assets-layout ${showGroups?'':'groups-collapsed'}`}>
@@ -56,9 +64,13 @@ function Assets({portal}:{portal:boolean}){
  <div className="nt-asset-main">
  <div className="nt-asset-tags"><strong>标签：</strong><button className={`nt-tag-filter ${!tag?'is-active':''}`} onClick={()=>{setTag('');setPage(1)}}>全部</button>{tags.map(t=><button key={t} className={`nt-tag-filter ${tag===t?'is-active':''}`} onClick={()=>{setTag(t);setPage(1)}}>{t}</button>)}<Popover trigger="click" content={<Input.Search placeholder="精确标签过滤" allowClear onSearch={v=>{setTag(v);setPage(1)}}/>}><Button size="small" type="text" aria-label="查找其他标签">···</Button></Popover></div>
  <div className="nt-asset-toolbar"><div className="nt-asset-toolbar-title">{!showGroups&&<Button type="text" icon={<PanelLeftOpen size={15}/>} onClick={()=>setShowGroups(true)} aria-label="展开分组"/>}<strong>{portal?'我的资产':'资产'}</strong><span>共 {list.data?.total??0} 项</span></div>
- <div className="nt-asset-toolbar-actions"><Input.Search placeholder="搜索名称、别名或主机" onSearch={v=>{setPage(1);setSearch(v)}} allowClear/><Button icon={<RefreshCw size={14}/>} onClick={()=>{void list.refetch();if(!portal)void groups.refetch();void facets.refetch()}}>刷新</Button>
+ <div className="nt-asset-toolbar-actions"><Input.Search key={searchReset} placeholder="搜索名称、别名或主机" onSearch={v=>{setPage(1);setSearch(v)}} allowClear/><Button icon={<RefreshCw size={14}/>} onClick={()=>{void list.refetch();if(!portal)void groups.refetch();void facets.refetch()}}>刷新</Button>
  {admin&&<><Button href="/authorised-asset" style={{borderStyle:'dashed',color:'#6f55df'}}>授权</Button><Button type="primary" onClick={()=>edit(null)}>新建</Button><Upload accept=".json" showUploadList={false} beforeUpload={file=>{void run(async()=>{if(file.size>1024*1024)throw new Error('导入文件不能超过 1 MiB');const input=JSON.parse(await file.text());const result=await requests.post<{results:ImportResult[]}>(api+'assets/import',input,{errorMode:'local'});setImports(result.results)});return false}}><Button loading={busy}>导入资产</Button></Upload></>}
  {!portal&&<Button onClick={()=>void run(async()=>download('assets-r03.json',await requests.get(`${api}assets/export?search=${encodeURIComponent(search)}&groupId=${group}&tag=${encodeURIComponent(tag)}`,{errorMode:'local'})))}>导出</Button>}</div></div>
+ {portal&&capabilities.features['ai.chat']?.state==='available'&&<AssetConnectionGuide ref={guide}
+  storageKey={`nt-connect-guide:${runtime.instanceId}:${account.id}`} listStatus={list.status}
+  visible={list.data?.items.length??0} total={list.data?.total??0} filtered={!!(search||group||tag)}
+  resetFilters={resetFilters} refresh={()=>void list.refetch()}/>}
  <Table<Asset> className="nt-asset-table" size="middle" rowKey="id" loading={list.isPending} dataSource={list.data?.items??[]} scroll={{x:1000}} pagination={{current:page,pageSize,total:list.data?.total??0,showSizeChanger:true,pageSizeOptions:[10,20,50,100],onChange:(next,size)=>{setPage(size===pageSize?next:1);setPageSize(size)}}} columns={[
  {title:'图标',width:55,render:()=> <span className="nt-asset-icon"><SquareTerminal size={19}/></span>},
  {title:'名称',width:210,render:(_,v)=><><Button className="nt-asset-name" type="link" onClick={()=>showDetail(v)}>{v.name}</Button>{v.description&&<div className="nt-asset-description" title={v.description}>{v.description}</div>}</>},
@@ -68,7 +80,7 @@ function Assets({portal}:{portal:boolean}){
  {title:'网络',width:175,render:(_,v)=>`${v.host}:${v.port}`},
  {title:'标签',width:130,render:(_,v)=>v.tags.length?v.tags.map(t=><Tag key={t}>{t}</Tag>):<span style={{color:'#a0a8b6'}}>—</span>},
  {title:'状态',width:80,render:(_,v)=><span className={`nt-enabled-status ${v.enabled?'':'is-disabled'}`} title="资产配置的启用状态；并非实时连通状态"><i/>{v.enabled?'启用':'停用'}</span>},
- {title:'操作',width:110,fixed:'right',render:(_,v)=><div className="nt-asset-row-actions"><Button type="link" href={`/terminal?assetId=${v.id}`} target="_blank" rel="noopener noreferrer" disabled={!v.enabled}>终端</Button><Popover trigger="click" placement="bottomRight" content={<div className="nt-asset-more-actions"><Button type="text" onClick={()=>showDetail(v)}>详情</Button>{v.protocol==='ssh'&&<BackendNativeSSHLaunch assetId={v.id} disabled={!v.enabled}/>}{admin&&<><Button type="text" onClick={()=>edit(v)}>编辑</Button>{v.protocol==='ssh'&&<BackendHostKey assetId={v.id}/>}<Button type="text" loading={busy} onClick={()=>void run(async()=>{const p=await requests.post<{message:string;durationMs:number}>(`${api}assets/${v.id}/probe`,undefined,{errorMode:'local'});setProbe(`${v.name}：${p.message} (${p.durationMs} ms)`)} )}>TCP 检查</Button><Popconfirm title="删除资产并使其授权失效？" onConfirm={()=>run(async()=>{await requests.delete(api+'assets/'+v.id,{errorMode:'local'})})}><Button type="text" danger>删除</Button></Popconfirm></>}</div>}><Button type="link">更多<ChevronDown size={11}/></Button></Popover></div>}
+ {title:'操作',width:110,fixed:'right',render:(_,v)=><div className="nt-asset-row-actions"><Button type="link" href={`/terminal?assetId=${v.id}`} onClick={()=>guide.current?.openedTerminal()} target="_blank" rel="noopener noreferrer" disabled={!v.enabled}>终端</Button><Popover trigger="click" placement="bottomRight" content={<div className="nt-asset-more-actions"><Button type="text" onClick={()=>showDetail(v)}>详情</Button>{v.protocol==='ssh'&&<BackendNativeSSHLaunch assetId={v.id} disabled={!v.enabled}/>}{admin&&<><Button type="text" onClick={()=>edit(v)}>编辑</Button>{v.protocol==='ssh'&&<BackendHostKey assetId={v.id}/>}<Button type="text" loading={busy} onClick={()=>void run(async()=>{const p=await requests.post<{message:string;durationMs:number}>(`${api}assets/${v.id}/probe`,undefined,{errorMode:'local'});setProbe(`${v.name}：${p.message} (${p.durationMs} ms)`)} )}>TCP 检查</Button><Popconfirm title="删除资产并使其授权失效？" onConfirm={()=>run(async()=>{await requests.delete(api+'assets/'+v.id,{errorMode:'local'})})}><Button type="text" danger>删除</Button></Popconfirm></>}</div>}><Button type="link">更多<ChevronDown size={11}/></Button></Popover></div>}
  ]}/>
  <div className="nt-asset-help">{portal?'仅展示当前授权且启用的资产。':'状态表示资产是否启用，连通性可通过“更多 → TCP 检查”验证。'}SSH 首次连接须核验主机密钥；Telnet 无传输加密，请仅用于受控网络，连接后手动登录。</div>
  </div></div>

@@ -2,9 +2,23 @@
 
 Puppeteer is a remote operations and auditing platform built with Go, React and PostgreSQL. It brings together assets, remote sessions, database and website access, approvals, recordings, backups and deployment tasks.
 
-[简体中文](README.md) · [Project overview (Chinese)](docs/PROJECT-OVERVIEW.md) · [Release](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.11)
+[简体中文](README.md) · [Project overview (Chinese)](docs/PROJECT-OVERVIEW.md) · [Public image release](https://github.com/lifeye-sh/Puppeteer/releases/tag/beta0.12)
 
-## Current release
+## Cross-platform releases in beta0.13
+
+The beta0.13 source and local Docker build include the third phase of the release center and use database schema 165 and capability revision 135. The public installer currently uses beta0.12 images.
+
+Open **项目与发布 → 我的项目** (Projects and releases → My projects) and select a project. Under **发布计划** (Release plans), choose a component, version and target environment. Open the saved plan to deploy, then check **发布记录** (Release history) for each target’s result. The [four example projects](docs/backend/acceptance/PDR-workspace-ux-daily.md) walk through version bundles, project secrets, production approvals and deployment history.
+
+| Task | What the plan lets you do |
+| --- | --- |
+| Windows desktop software | Distribute installers in batches, review each device’s result and launch an application in an authorized user session. [Desktop distribution](docs/backend/implementation/desktop-distribution-batches.md) |
+| Blue-green releases | Shift traffic to the new version in steps. Monitor health, error rate and latency, and return traffic to the old version if thresholds are exceeded. [Traffic switching](docs/backend/implementation/release-traffic.md) |
+| Windows containers | Check host and image compatibility, deploy an image by digest, verify health and roll back. [Windows containers](docs/backend/implementation/windows-containers.md) |
+| Multi-cluster Kubernetes | Inspect each cluster’s deployment, retry a failed target independently or restore its previous image. [Multi-cluster releases](docs/backend/implementation/kubernetes-releases.md) |
+| Release failures | Authorize AI analysis for one run, verify its receipt or apply an approved recovery action. Changes outside that authorization require a new plan and approval. [Recovery workflow](docs/backend/implementation/release-ai-repair.md) |
+
+## Previous release configuration on this development branch
 
 **beta0.11**, a beta release for Linux amd64, uses database schema 110 and capability revision 90. Matching server, web, graphics and renderer images are published with pinned digests.
 
@@ -34,7 +48,7 @@ sudo bash install-puppeteer.sh --host 192.168.1.100
 
 Open `https://YOUR_SERVER_IP/setup` to create the administrator. There are no preset credentials. The installer generates a self-signed HTTPS certificate and initially binds database proxy ports to loopback. See [installation](docs/ONE-CLICK-INSTALL.md) for certificates, ports and management commands.
 
-Resource profiles target budgets of 2 CPU/4 GiB, 4 CPU/8 GiB and 8 CPU/16 GiB. These are engineering budgets, not certified concurrency guarantees. See [resource optimization](docs/RESOURCE-OPTIMIZATION.md) for workload assumptions and validation limits.
+Installation and the light profile require at least 2 CPUs and 3.5 GiB of Docker-visible memory. Resource profiles target budgets of 2 CPU/4 GiB, 4 CPU/8 GiB and 8 CPU/16 GiB. These are engineering budgets, not certified concurrency guarantees. See [resource optimization](docs/RESOURCE-OPTIMIZATION.md) for workload assumptions and validation limits.
 
 ## Upgrade an existing installation
 
@@ -59,6 +73,10 @@ Deployment automation checks ports and dependencies, then reports persistent pro
 Actual beta0.11 images passed isolated Linux/systemd fresh installation and upgrade from beta0.10. Self-upgrade verification includes scheduled upgrades, executor replacement, independent progress and paired recovery after interrupted switching. Physical power-loss tests, target-host AppArmor checks and the second 10-hour mixed-load validation are not claimed as complete.
 
 ## Documentation and development
+
+Maintainers can use the [release coordinator](docs/RELEASING.md) for version preparation, checks, four component images, GitHub Release and the signed update index, with recorded stages and guarded retries.
+
+Run `npm run release:web` to open the local release console for configuration, preflight, explicit publication confirmation, progress and failure details.
 
 - [Project overview](docs/PROJECT-OVERVIEW.md) and [system updates](docs/SYSTEM-UPDATES.md)
 - [Deployment automation](docs/AUTO-DEPLOYMENT.md), [batch authorization](docs/BATCH-AUTHORIZATION.md) and [backup/recovery](docs/backend/implementation/backup-restore.md)

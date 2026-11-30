@@ -49,7 +49,7 @@ function ProjectWorkspace({id}: {id: string}) {
     const navigate = (next: string, fields: Record<string,string> = {}) => {
         const target = new URLSearchParams({view: next,...fields});
         if (next === view && returnToWizard) target.set('returnTo', '?'+returnQuery.toString());
-        setParams(target);
+        setParams(target, {state: target.has('returnTo') ? location.state : undefined});
     };
     const client = useQueryClient();
     const [editor, setEditor] = useState<Editor>();
@@ -165,6 +165,9 @@ function ProjectWorkspace({id}: {id: string}) {
     const filteredUnits = data.units.filter(item => (!filteredComponentId || item.componentId === filteredComponentId) && (!environmentId || item.environmentId === environmentId));
     const closeSection = () => navigate('overview');
     const openPlan = (nextUnitId:string,planId:string) => navigate('releases',{unitId:nextUnitId,planId});
+    const assistQuery = new URLSearchParams({assist: 'project-release', project: data.project.id});
+    const assistUnit = unitId ?? (view === 'releases' ? params.get('unit') : null);
+    if (assistUnit && data.units.some(item => item.id === assistUnit)) assistQuery.set('unit', assistUnit);
     return <section className="pr-workspace">
         <header className="pr-work-head">
             <div className="pr-project-identity">
@@ -177,11 +180,14 @@ function ProjectWorkspace({id}: {id: string}) {
                     </div>
                 </div>
             </div>
-            {view === 'overview' && <Space wrap><Button loading={configuration.isFetching} onClick={() => void invalidate()}>刷新配置</Button>{overviewAction}</Space>}
+            <Space wrap>
+                {available('ai.chat') && <Link to={'/ai?' + assistQuery}>小P发布助手</Link>}
+                {view === 'overview' && <><Button loading={configuration.isFetching} onClick={() => void invalidate()}>刷新配置</Button>{overviewAction}</>}
+            </Space>
         </header>
         <ProjectWorkspaceNavigation key={location.key} entries={entries} active={view}/>
         <div className="pr-work-content">
-            {returnToWizard && <p><Link to={'?'+returnQuery.toString()}>返回发起发布</Link></p>}
+            {returnToWizard && <p><Link to={'?'+returnQuery.toString()} state={location.state}>返回发起发布</Link></p>}
             {data.project.archived && <Alert type="warning" showIcon title="项目已归档，恢复后可创建或修改配置。"/>}
             {(error || catalogQuery.error) && <Alert type="error" title={error || catalogQuery.error?.message}/>}
             {!active ? <Alert type="warning" showIcon title="当前功能不可用" action={<Link to="?view=overview">返回概览</Link>}/> :

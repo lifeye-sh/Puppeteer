@@ -38,6 +38,7 @@ export type ApiErrorMode = 'global' | 'local' | 'silent';
 export interface RequestOptions {
     errorMode?: ApiErrorMode;
     securityToken?: string;
+    idempotencyKey?: string;
 }
 
 const createHttpError = async (response: Response): Promise<ApiError> => {
@@ -110,6 +111,9 @@ const handleCrossPageError = (error: ApiError, errorMode: ApiErrorMode): boolean
 const execute = async <T>(url: string, init: RequestInit, options: RequestOptions = {}): Promise<T> => {
     try {
         const headers = new Headers(init.headers);
+        if (options.idempotencyKey) {
+            headers.set('Idempotency-Key', options.idempotencyKey);
+        }
         if (options.securityToken) {
             headers.set('X-Security-Token', options.securityToken);
         }

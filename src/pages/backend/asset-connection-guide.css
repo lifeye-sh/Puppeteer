@@ -1,0 +1,11 @@
+.nt-connect-guide-entry { margin: 4px 0 8px; }
+.nt-connect-guide { margin: 8px 0 14px; padding: 14px 16px; border: 1px solid; border-radius: 8px; }
+.nt-connect-guide-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 8px; }
+.nt-connect-guide-header strong { display: inline-flex; align-items: center; gap: 7px; }
+.nt-connect-guide p { margin: 4px 0 8px; }
+.nt-asset-main:has(> .nt-connect-guide[data-step="find"]) .nt-asset-toolbar .ant-input-search,
+.nt-connect-guide[data-step="connect"] ~ .nt-asset-table .nt-asset-row-actions > a[href^="/terminal?"] {
+    outline: 2px solid #5989d6;
+    outline-offset: 2px;
+    border-radius: 4px;
+}

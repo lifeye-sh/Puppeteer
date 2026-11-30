@@ -3,6 +3,8 @@ package application
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"puppeteer/backend/internal/modules/authorization"
 	"puppeteer/backend/internal/modules/storage"
 	"syscall"
@@ -44,6 +46,70 @@ func TestR08ApprovalAtomicGrantAndCancellation(t *testing.T) {
 	countAssets(t, srv, requester, "/api/portal/assets", 0)
 	if e := app.ExpireApprovals(context.Background()); e != nil {
 		t.Fatal(e)
+	}
+}
+
+func TestAccessRequestSubmissionRecovery(t *testing.T) {
+	pool, app, srv := r02Server(t, false)
+	admin := loginAs(t, srv, "accept-admin")
+	userID := postID(t, srv, "/api/admin/users", userInput("recover-request", nil, nil), admin)
+	reviewerRole := postID(t, srv, "/api/admin/roles", map[string]any{"name": "reviewer", "permissions": []string{"approval.review"}}, admin)
+	reviewerID := postID(t, srv, "/api/admin/users", userInput("recover-review", []string{reviewerRole}, nil), admin)
+	user := loginAs(t, srv, "recover-request")
+	credential := postID(t, srv, "/api/admin/credentials", credInput("recovery credential"), admin)
+	asset := postID(t, srv, "/api/admin/assets", assetInput("recoverable", credential, ""), admin)
+	scope := postID(t, srv, "/api/admin/approval-scopes", map[string]any{"name": "scope", "requesterIds": []string{userID}, "reviewerIds": []string{reviewerID}, "resourceIds": []string{asset}, "enabled": true, "maxMinutes": 30}, admin)
+	key := taskUUID(12345)
+	route := "/api/access-requests"
+	lookup := route + "/submissions/" + key
+	handler := app.Handler()
+	withKey := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Header.Set("Idempotency-Key", key)
+		handler.ServeHTTP(w, r)
+	}))
+	defer withKey.Close()
+	in := map[string]any{"scopeId": scope, "resourceId": asset, "reason": "release check", "durationMinutes": 10}
+	results := make(chan result, 2)
+	for i := 0; i < 2; i++ {
+		go func() { results <- call(t, withKey.URL, "POST", route, in, user, origin) }()
+	}
+	first, second := <-results, <-results
+	if first.status == 200 {
+		first, second = second, first
+	}
+	expect(t, first, 201)
+	expect(t, second, 200)
+	id := object(t, first)["id"].(string)
+	if object(t, second)["id"] != id {
+		t.Fatal("duplicate submission produced different receipts")
+	}
+	in["reason"] = "different request"
+	expect(t, call(t, withKey.URL, "POST", route, in, user, origin), 409)
+	r := call(t, srv.URL, "GET", lookup, nil, admin, origin)
+	expect(t, r, 200)
+	if object(t, r)["id"] != "" {
+		t.Fatal("receipt visible outside the applicant's session identity")
+	}
+	expect(t, call(t, srv.URL, "POST", route+"/"+id+"/decision", map[string]any{"version": 1, "action": "cancel"}, user, origin), 200)
+	in["reason"] = "release check"
+	r = call(t, withKey.URL, "POST", route, in, user, origin)
+	expect(t, r, 200)
+	if object(t, r)["status"] != "cancelled" || object(t, r)["id"] != id {
+		t.Fatal("retry recreated a cancelled application")
+	}
+	r = call(t, srv.URL, "GET", lookup, nil, user, origin)
+	expect(t, r, 200)
+	if object(t, r)["status"] != "cancelled" || object(t, r)["id"] != id {
+		t.Fatal("receipt lookup did not return the current state")
+	}
+	var applications, notices, audits int
+	if err := pool.QueryRow(context.Background(), `SELECT (SELECT count(*) FROM access_requests WHERE actor_id=$1),
+		(SELECT count(*) FROM notification_events WHERE request_id=$2 AND event_type='access.submitted'),
+		(SELECT count(*) FROM operation_logs WHERE actor_id=$1 AND action='approval.submitted')`, userID, id).Scan(&applications, &notices, &audits); err != nil {
+		t.Fatal(err)
+	}
+	if applications != 1 || notices != 1 || audits != 1 {
+		t.Fatalf("requests=%d notifications=%d audit=%d", applications, notices, audits)
 	}
 }
 

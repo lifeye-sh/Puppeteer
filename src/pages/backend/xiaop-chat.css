@@ -1,0 +1,175 @@
+.xiaop-chat {
+    --xp-ink: var(--nt-text, #233036);
+    --xp-muted: #52636a;
+    --xp-line: var(--nt-line, #dce4e2);
+    --xp-surface: var(--nt-surface, #fff);
+    --xp-teal: #22665c;
+    --xp-tint: #edf4f0;
+    color: var(--xp-ink);
+    font-family: inherit;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.nt-management.is-dark .xiaop-chat {
+    --xp-muted: #acbdc7;
+    --xp-teal: #83cdb3;
+    --xp-tint: #243c37;
+}
+.xiaop-page {
+    background: var(--xp-surface);
+    border: 1px solid var(--xp-line);
+    border-radius: 16px;
+    max-width: 1220px;
+    width: 100%;
+    min-height: min(490px, 72dvh);
+    height: clamp(390px, calc(100dvh - 160px), 820px);
+    margin-inline: auto;
+}
+.xiaop-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: none;
+    gap: 12px;
+    padding: 14px 24px;
+    border-bottom: 1px solid var(--xp-line);
+}
+.xiaop-bar h1 {margin: 0; font-size: 20px; font-weight: 650; line-height: 1.25; letter-spacing: -.03em}
+.xiaop-bar h1 span {font-size: 13px; font-weight: 500; color: var(--xp-muted); margin-left: 3px; letter-spacing: 0}
+.xiaop-bar-actions, .xiaop-composer-controls, .xiaop-shortcuts {display: flex; align-items: center}
+.xiaop-bar-actions {gap: 4px}
+.xiaop-bar-actions .ant-btn {font-size: 13px; color: var(--xp-muted); padding-inline: 8px; box-shadow: none}
+.xiaop-body {
+    width: min(100%, 820px);
+    margin-inline: auto;
+    padding: 18px clamp(16px, 4vw, 40px);
+    min-height: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+.xiaop-body.is-welcome {justify-content: center}
+.xiaop-readout {min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; overflow-wrap: anywhere}
+.is-welcome .xiaop-readout {flex: 0 1 auto}
+.xiaop-welcome {display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 6px 0 24px; text-align: center}
+.xiaop-welcome-mascot {width: clamp(52px, 9dvh, 80px); height: auto; display: block}
+.xiaop-welcome h2 {font-size: clamp(25px, 3vw, 34px); line-height: 1.3; letter-spacing: -.045em; font-weight: 600; margin: 0}
+.xiaop-thread-heading {display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 16px}
+.xiaop-thread-heading h2 {font-size: 18px; line-height: 1.45; margin: 0; overflow-wrap: anywhere}
+.xiaop-thread-heading small {font-size: 12px; color: var(--xp-muted)}
+.xiaop-transcript {display: flex; flex-direction: column; gap: 22px}
+.xiaop-turn {display: flex; flex-direction: column; align-items: flex-start; gap: 16px}
+.xiaop-turn p {white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; line-height: 1.75}
+.xiaop-user-message {align-self: flex-end; max-width: 88%; padding: 9px 14px; border-radius: 14px 14px 4px 14px; background: var(--xp-tint)}
+.xiaop-answer {min-width: 0; max-width: 100%; padding: 0 2px}
+.xiaop-answer .markdown-content {font-size: 14px; line-height: 1.7}
+.xiaop-answer .markdown-content p + p {margin-top: .6em}
+.xiaop-answer .markdown-content :is(ul, ol) {list-style-position: outside; padding-inline-start: 1.5em; margin-inline-start: 0}
+.xiaop-answer .markdown-content li + li {margin-top: .35em}
+.xiaop-answer .markdown-content :is(pre, code) {background-color: var(--nt-subtle, #f4f6f5); color: var(--xp-ink)}
+.xiaop-answer .markdown-content pre code {background: transparent}
+.xiaop-answer .markdown-content a {color: var(--xp-teal); text-decoration: underline}
+.xiaop-answer-byline {display: flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--xp-teal)}
+.xiaop-answer-byline strong {font-size: 13px}
+.xiaop-answer-byline span, .xiaop-turn-detail {font-size: 12px; color: var(--xp-muted)}
+.xiaop-turn-detail {margin-top: 8px}
+.xiaop-turn-detail summary {cursor: pointer; width: fit-content}
+.xiaop-turn-detail[open] summary {margin-bottom: 4px}
+.xiaop-turn-detail .ant-btn {padding-inline: 0}
+.xiaop-turn .xiaop-error-note {color: var(--ant-color-error, #b34b3d); font-size: 13px}
+.nt-ai-density-compact .xiaop-transcript {gap: 14px}
+.nt-ai-density-detailed .xiaop-transcript {gap: 26px}
+.xiaop-compose-area {flex: none; min-width: 0; padding-top: 12px}
+.xiaop-compose-area>.ant-alert {margin-bottom: 8px}
+.xiaop-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px 10px;
+    background: var(--xp-surface);
+    border: 1px solid color-mix(in srgb, var(--xp-line) 68%, var(--xp-teal));
+    border-radius: 16px;
+    box-shadow: 0 3px 14px #233d3409;
+    transition: border-color .15s, box-shadow .15s;
+}
+.xiaop-composer:focus-within {border-color: var(--xp-teal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--xp-teal) 12%, transparent)}
+.xiaop-composer textarea.ant-input, .xiaop-composer textarea.ant-input:focus {
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    resize: none;
+    padding: 1px 3px;
+    font-size: 15px;
+    line-height: 1.65;
+}
+.xiaop-composer textarea.ant-input::placeholder {color: var(--xp-muted)}
+.xiaop-composer-controls {justify-content: space-between; gap: 8px}
+.xiaop-options-trigger, .xiaop-shortcuts button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 8px;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--xp-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+    cursor: pointer;
+}
+.xiaop-options-trigger:hover:not(:disabled), .xiaop-shortcuts button:hover:not(:disabled) {color: var(--xp-teal); background: var(--xp-tint)}
+.xiaop-options-trigger:focus-visible, .xiaop-shortcuts button:focus-visible {outline: 2px solid var(--xp-teal); outline-offset: 2px}
+.xiaop-options-trigger:disabled, .xiaop-shortcuts button:disabled {opacity: .65; cursor: default}
+.xiaop-chat .xiaop-send.ant-btn {border-radius: 9px; padding-inline: 12px; background: var(--xp-teal); color: var(--xp-surface); border-color: transparent; box-shadow: none; min-height: 34px}
+.xiaop-chat .xiaop-send.ant-btn:hover:not(:disabled) {background: color-mix(in srgb, var(--xp-teal) 88%, #000); color: var(--xp-surface)}
+.xiaop-chat .xiaop-send.ant-btn:disabled {background: var(--xp-tint); color: var(--xp-muted)}
+.xiaop-shortcuts {justify-content: center; flex-wrap: wrap; gap: 5px 12px; margin-top: 10px}
+.xiaop-shortcuts button {border: 1px solid var(--xp-line); border-radius: 100px; color: var(--xp-ink); padding: 6px 11px}
+.xiaop-shortcuts button svg {color: var(--xp-teal); flex-shrink: 0}
+.xiaop-status {display: flex; align-items: baseline; justify-content: center; gap: 6px; font-size: 12px; line-height: 1.45; color: var(--xp-muted); margin: 9px 0 0}
+.xiaop-status svg {align-self: flex-start; flex: none; margin-top: 2px}
+.xiaop-options {padding: 10px 12px; border: 1px solid var(--xp-line); border-radius: 10px; margin-bottom: 8px; max-height: 28dvh; overflow-y: auto}
+.xiaop-options .nt-ai-context {border: 0; margin: 0; padding: 0}
+.xiaop-options p {margin: 7px 0 0; font-size: 12px; color: var(--xp-muted)}
+.xiaop-model-choice {display: flex; gap: 10px; align-items: center; font-size: 13px; margin-bottom: 8px}
+.xiaop-model-choice .ant-select {width: 200px; max-width: 70%}
+.xiaop-history-list {max-height: 60dvh; overflow-y: auto}
+.xiaop-history-list>p {margin: 12px 0; color: var(--ant-color-text-secondary, #66747a)}
+.xiaop-history-row {display: flex; align-items: center; gap: 4px; border-radius: 7px}
+.xiaop-history-row.is-selected {background: var(--ant-color-fill-secondary, #edf4f0)}
+.xiaop-history-row>.ant-btn:first-child {min-width: 0; flex: 1; justify-content: flex-start}
+.xiaop-history-row>.ant-btn:first-child span {white-space: nowrap; text-overflow: ellipsis; overflow: hidden}
+.xiaop-embedded {height: 100%; min-height: 0; background: var(--xp-surface)}
+.xiaop-embedded .xiaop-bar {padding: 5px 12px; justify-content: flex-end}
+.xiaop-embedded .xiaop-body {padding: 12px 16px}
+.xiaop-embedded .xiaop-welcome {margin: 6px 0 14px}
+.xiaop-embedded .xiaop-welcome h2 {font-size: 23px}
+.xiaop-embedded .xiaop-shortcuts {gap: 5px}
+.xiaop-embedded .xiaop-shortcuts button {font-size: 12px; padding-inline: 8px}
+.xiaop-embedded .xiaop-thread-heading h2 {font-size: 16px}
+@media(max-width:600px){
+    .xiaop-page {height: calc(100dvh - 124px); min-height: 350px; border-radius: 12px}
+    .xiaop-bar {padding: 8px 10px; gap: 4px}
+    .xiaop-bar h1 {font-size: 17px}
+    .xiaop-bar h1 span {font-size: 12px; margin: 0}
+    .xiaop-bar-actions {gap: 0}
+    .xiaop-bar-actions .ant-btn {padding-inline: 5px; font-size: 12px; gap: 4px}
+    .xiaop-body {padding: 12px}
+    .xiaop-welcome {margin-bottom: 16px}
+    .xiaop-shortcuts {gap: 6px}
+    .xiaop-shortcuts button {font-size: 12px; padding: 6px 8px; gap: 4px}
+}
+@media(max-height:530px){
+    .xiaop-page {height: auto; min-height: 280px}
+    .xiaop-welcome-mascot {width: 38px}
+    .xiaop-page .xiaop-readout {max-height: 40dvh}
+    .xiaop-embedded {height: auto; min-height: 100%}
+    .xiaop-embedded .xiaop-readout {max-height: 45dvh}
+    .xiaop-welcome {margin: 0 0 8px}
+}
+@media(prefers-reduced-motion:reduce){.xiaop-composer {transition: none}}
