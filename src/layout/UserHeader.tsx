@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import HelpLink from '@/components/HelpLink';
 import {Link, useLocation, useNavigate} from "react-router-dom";
 import {useQuery} from "@tanstack/react-query";
 import brandingApi from "@/api/branding-api";
@@ -228,6 +229,7 @@ const UserHeader = () => {
                     }
 
 
+                    <HelpLink portal/>
                     <Dropdown menu={{items: dropItems}}>
                         <div className={'flex gap-2 items-center cursor-pointer h-full text-white'}>
                             <div className={'text-sm '}>{infoQuery.data?.nickname}</div>

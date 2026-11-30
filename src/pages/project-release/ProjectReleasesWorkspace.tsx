@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {Alert, Button, Descriptions, Empty, Form, Input, Segmented, Select, Space, Spin, Table, Typography} from 'antd';
-import {Link, useSearchParams} from 'react-router-dom';
+import {Link, useLocation, useSearchParams} from 'react-router-dom';
 import {projectReleaseApi, type ProjectConfiguration, type ReleasePlan} from '@/api/project-release-api';
 import {useBackendRuntime} from '@/hook/BackendRuntimeContext';
 import ProjectReleaseHistory from './ProjectReleaseHistory';
@@ -11,20 +11,25 @@ function releaseLink(fields: Record<string, string> = {}) {
     return '?' + new URLSearchParams({view: 'releases', ...fields});
 }
 
-function ReleaseStart({configuration}: {configuration: ProjectConfiguration}) {
+function selectedId(requested: string | null, items: {id: string}[]) {
+    if (requested !== null) return items.find(item => item.id === requested)?.id ?? '';
+    return items.length === 1 ? items[0].id : '';
+}
+
+function ReleaseStart({configuration, planName}: {configuration: ProjectConfiguration; planName?: string}) {
     const {account, capabilities} = useBackendRuntime();
     const [params, setParams] = useSearchParams();
     const {project, components, environments, units} = configuration;
-    const componentId = params.get('component') ?? (components.length === 1 ? components[0].id : '');
+    const componentId = selectedId(params.get('component'), components);
     const candidates = units.filter(unit => unit.componentId === componentId && environments.some(e => e.id === unit.environmentId &&
         (project.accessRole === 'owner' || !e.policy || e.policy.configure.includes(account.id))));
     const environmentsForComponent = environments.filter(e => candidates.some(u => u.environmentId === e.id));
-    const environmentId = params.get('environment') ?? (environmentsForComponent.length === 1 ? environmentsForComponent[0].id : '');
+    const environmentId = selectedId(params.get('environment'), environmentsForComponent);
     const choices = candidates.filter(u => u.environmentId === environmentId);
     const unit = choices.find(u => u.id === params.get('unit')) ?? (!params.has('unit') && choices.length === 1 ? choices[0] : undefined);
     const versions = useQuery({queryKey: ['project-release-versions', account.id, project.id], queryFn: () => projectReleaseApi.versions(project.id), retry: false});
     const items = versions.data?.items ?? [];
-    const versionId = params.get('version') ?? (items.length === 1 ? items[0].id : '');
+    const versionId = selectedId(params.get('version'), items);
     const version = useQuery({queryKey: ['project-release-versions', account.id, project.id, versionId], enabled: !!versionId, retry: false,
         queryFn: () => projectReleaseApi.version(project.id, versionId)});
     const targets = useQuery({queryKey: ['project-release-targets', account.id, project.id, unit?.id], enabled: !!unit, retry: false,
@@ -33,21 +38,28 @@ function ReleaseStart({configuration}: {configuration: ProjectConfiguration}) {
         const next = new URLSearchParams(params);
         next.set(field, value);
         clear.forEach(key => next.delete(key));
-        setParams(next);
+        setParams(next, {state: {releasePlanName: planName}});
     };
     const selections = new URLSearchParams({view: 'releases', start: '1'});
     for (const [key, value] of Object.entries({component: componentId, version: versionId, environment: environmentId, unit: unit?.id})) {
-        if (value) selections.set(key, value);
+        if (value || params.has(key)) selections.set(key, value || params.get(key) || '');
     }
     const setup = (view: string, label: string, extra: Record<string, string> = {}) =>
-        <Link to={'?' + new URLSearchParams({view, ...extra, returnTo: '?' + selections})}>{label}</Link>;
+        <Link to={'?' + new URLSearchParams({view, ...extra, returnTo: '?' + selections})} state={{releasePlanName: planName}}>{label}</Link>;
     const artifact = version.data?.artifacts.find(a => a.id === unit?.artifactId && a.componentId === componentId && a.targetOS === unit.targetOS && a.targetArch === unit.targetArch);
     const accessible = !!targets.data?.items.length && targets.data.items.every(t => t.asset);
     const configured = unit?.mode === 'files' || unit?.runtimeConfigured;
-    const valid = !!(unit && targets.data?.canEdit && !targets.error && accessible && configured && artifact?.contentAvailable && artifact.platformReport?.status !== 'conflict' && !versions.error && !version.error);
+    const valid = !!(unit && versionId && version.data?.id === versionId && targets.data?.canEdit && !targets.error && accessible && configured && artifact?.contentAvailable && artifact.platformReport?.status !== 'conflict' && !versions.error && !version.error);
+    const unavailable = [
+        params.get('component') && !componentId && '组件',
+        params.get('environment') && !environmentId && '环境',
+        params.get('unit') && !unit && '部署单元',
+        params.get('version') && versions.isSuccess && !versionId && '版本组合',
+    ].filter(Boolean);
     const error = versions.error || version.error || targets.error;
     return <section>
         <Typography.Title level={4}>选择版本与部署目标</Typography.Title>
+        {!!unavailable.length && <Alert type="warning" showIcon title={'请重新选择' + unavailable.join('、')} description="原选择已不可用，或与当前组件、环境及权限不匹配。"/>}
         <Form layout="vertical" style={{maxWidth: 740}}>
             <Form.Item label="应用组件">{components.length ? <Select aria-label="应用组件" value={componentId || undefined} placeholder="选择应用组件"
                 options={components.map(c => ({label: c.name, value: c.id}))} onChange={v => change('component', v, ['unit', 'environment'])}/> : setup('components', '创建第一个组件')}</Form.Item>
@@ -76,7 +88,7 @@ function ReleaseStart({configuration}: {configuration: ProjectConfiguration}) {
             {targets.data && !targets.data.canEdit && <Alert type="info" showIcon title="当前账号无权配置此部署单元"/>}
         </Space>}
         <Space wrap style={{marginBlock: 12}}>
-            <Button type="primary" disabled={!valid} onClick={() => {if (unit && valid) setParams(new URLSearchParams({view: 'releases', unitId: unit.id, create: '1', version: versionId, returnTo: '?' + selections}));}}>下一步 · 确认固定计划</Button>
+            <Button type="primary" disabled={!valid} onClick={() => {if (unit && valid) setParams(new URLSearchParams({view: 'releases', unitId: unit.id, create: '1', version: versionId, returnTo: '?' + selections}), {state: {releasePlanName: planName}});}}>下一步 · 确认固定计划</Button>
             <Link to={releaseLink()}>返回发布计划</Link>
         </Space>
     </section>;
@@ -84,6 +96,8 @@ function ReleaseStart({configuration}: {configuration: ProjectConfiguration}) {
 
 export default function ProjectReleasesWorkspace({configuration}: {configuration: ProjectConfiguration}) {
     const {account, capabilities} = useBackendRuntime();
+    const proposedName = useLocation().state?.releasePlanName;
+    const planName = typeof proposedName === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(proposedName) ? proposedName : undefined;
     const [params, setParams] = useSearchParams();
     const [filter, setFilter] = useState('');
     const {project, units, environments} = configuration;
@@ -106,15 +120,16 @@ export default function ProjectReleasesWorkspace({configuration}: {configuration
         if (plans.isPending) return <Spin/>;
         if (!canStart) return <Alert type="info" showIcon title={plans.error?.message || '当前项目或角色不允许创建计划'} action={<Link to={releaseLink()}>查看发布计划</Link>}/>;
     }
-    if (params.get('start') === '1') return <ReleaseStart configuration={configuration}/>;
+    if (params.get('start') === '1') return <ReleaseStart configuration={configuration} planName={planName}/>;
     if (unitId && !units.some(u => u.id === unitId)) return <Empty description="当前项目没有这个部署单元"><Link to={releaseLink()}>返回发布计划</Link></Empty>;
     if (unitId) return <UnitPlansPanel key={unitId + (params.get('create') ?? '')} projectId={project.id} unitId={unitId} initialPlanId={planId}
         onSelectPlan={id => setParams({view: 'releases', unitId, ...(id ? {planId: id} : {})})}
-        initialCreate={params.get('create') === '1' && canStart} initialVersionId={params.get('version') ?? undefined}
+        initialCreate={params.get('create') === '1' && canStart} initialVersionId={params.get('version') ?? undefined} initialName={planName}
         execution={params.get('execution') ?? undefined} executionKind={params.get('executionKind') ?? undefined}
         onClose={() => {
             const previous = new URLSearchParams(params.get('returnTo') ?? '');
-            setParams(previous.get('view') === 'releases' && previous.get('start') === '1' ? previous : {view: 'releases'});
+            if (previous.get('view') === 'releases' && previous.get('start') === '1') setParams(previous, {state: {releasePlanName: planName}});
+            else setParams({view: 'releases'});
         }}/>;
     return <section>
         <div className="pr-release-toolbar">

@@ -195,6 +195,9 @@ func TestR15ApprovedToolsRealSFTPAndAudit(t *testing.T) {
 		expect(t, r, 200)
 		return object(t, r)
 	}
+	for _, args := range []map[string]any{{"path": path}, {"path": path, "content": nil}} {
+		expect(t, call(t, srv.URL, "POST", base, map[string]any{"clientId": taskUUID(15201), "name": "file_write", "arguments": args}, admin, origin), 422)
+	}
 	v := prepare(15101, "file_write", map[string]string{"path": path, "content": "after\n"})
 	id := v["id"].(string)
 	if v["arguments"].(map[string]any)["before"] != "before\n" {

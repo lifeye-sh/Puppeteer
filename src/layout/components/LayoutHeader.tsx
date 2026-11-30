@@ -5,6 +5,7 @@ import {LanguagesIcon, LaptopIcon} from 'lucide-react';
 import clsx from 'clsx';
 import i18n from 'i18next';
 import {useTranslation} from "react-i18next";
+import HelpLink from '@/components/HelpLink';
 
 interface LayoutHeaderProps {
     isMobile: boolean;
@@ -73,6 +74,7 @@ const LayoutHeader: React.FC<LayoutHeaderProps> = ({
                 )}
 
                 {/* 访问页面按钮 */}
+                <HelpLink/>
                 <a
                     className={'cursor-pointer'}
                     href="/access"

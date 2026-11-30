@@ -58,6 +58,7 @@
     "10034": "連絡先の変更には認証が必要です。"
   },
   "general": {
+    "help_manual": "操作マニュアル",
     "created_at": "作成日時",
     "updated_at": "更新日時",
     "expired_at": "有効期限",
@@ -289,7 +290,7 @@
       "label": "システム設定"
     },
     "ai": {
-      "label": "AI アシスタント"
+      "label": "AI アシスタント（旧版）"
     }
   },
   "fs": {
@@ -3228,18 +3229,19 @@
   },
   "ai_assistant": {
     "scroll_to_bottom": "最下部へスクロール",
-    "title": "AI アシスタント",
+    "title": "AI アシスタント（旧版）",
+    "legacy_approval_policy": "旧版はシステムと対象ホストのポリシーに従います。自動モードでは、確認なしでファイルが変更または削除される場合があります。毎回確認したい場合は、対象ホストに厳格モードが適用されているか管理者に確認してください。",
     "model": "会話モデル",
     "model_unavailable": "利用可能なモデルなし",
     "history": "会話履歴",
     "new_chat": "新しい会話",
     "connection_error": "AI 接続に失敗しました",
     "unknown_error": "AI リクエストに失敗しました",
-    "empty": "質問を入力して AI アシスタントを開始",
+    "empty": "目的や困っていることを入力してください。",
     "placeholder": "質問を入力、Shift + Enter で改行",
     "command_confirm": "操作の実行を確認",
-    "command_shortcut_hint": "Enter で実行、Esc で拒否",
-    "pending_placeholder": "Enter で実行確認、Esc で拒否",
+    "command_shortcut_hint": "操作の詳細を確認し、実行または拒否を選択してください",
+    "pending_placeholder": "操作の詳細を確認し、実行または拒否を選択してください",
     "approve": "実行",
     "reject": "拒否",
     "send": "送信",
@@ -3271,7 +3273,6 @@
     "cache_creation_tokens": "キャッシュ作成 {{count}}",
     "cache_request_count": "{{count}} 件のリクエスト",
     "compact": "コンテキストを圧縮",
-    "remember_approval": "この会話では同じコマンドを再確認しない（コマンド実行のみ）",
     "failed": "送信に失敗しました",
     "send_now": "今すぐ送信",
     "editing_message": "過去のメッセージを編集中",

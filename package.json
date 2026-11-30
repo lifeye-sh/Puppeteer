@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "release:web": "python scripts/release-web.py",
+    "release:publish": "python scripts/publish-release.py",
     "release:frontend": "node scripts/frontend-release.mjs build",
     "verify:frontend": "node scripts/frontend-release.mjs verify",
     "dev": "vite",
@@ -11,7 +13,7 @@
     "dev:backend": "vite --mode backend",
     "test:migration-proxy": "node --experimental-strip-types --test tests/migration-proxy.test.mjs",
     "docs:migration": "node scripts/backend-migration-docs.mjs",
-    "build": "NODE_OPTIONS=--max-old-space-size=6144 tsc && vite build",
+    "build": "node --max-old-space-size=6144 ./node_modules/typescript/bin/tsc && vite build",
     "lint": "tsc -p tsconfig.app.json",
     "test:http": "node --experimental-strip-types --test tests/http-response.test.mjs",
     "audit:i18n": "node scripts/i18n-audit.mjs",

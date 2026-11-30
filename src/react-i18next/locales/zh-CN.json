@@ -58,6 +58,7 @@
     "10034": "修改邮箱或手机号需要先完成验证。"
   },
   "general": {
+    "help_manual": "帮助文档",
     "created_at": "创建时间",
     "updated_at": "更新时间",
     "expired_at": "过期时间",
@@ -212,7 +213,7 @@
       "label": "数据概览"
     },
     "ai": {
-      "label": "AI 助手"
+      "label": "AI 助手（旧版）"
     },
     "resource": {
       "label": "资源管理",
@@ -3114,18 +3115,19 @@
   },
   "ai_assistant": {
     "scroll_to_bottom": "滚动到底部",
-    "title": "AI 助手",
+    "title": "AI 助手（旧版）",
+    "legacy_approval_policy": "旧版按平台和资产的策略执行工具。自动模式可能直接修改或删除文件。需要逐次确认时，请先让管理员核对目标资产是否使用严格模式。",
     "model": "对话模型",
     "model_unavailable": "暂无模型",
     "history": "对话历史",
     "new_chat": "新对话",
     "connection_error": "AI 连接失败",
     "unknown_error": "AI 请求失败",
-    "empty": "输入问题开始使用 AI 助手",
+    "empty": "描述你想完成的目标，或遇到的问题。",
     "placeholder": "输入问题，Shift + Enter 换行",
     "command_confirm": "确认执行操作",
-    "command_shortcut_hint": "按 Enter 执行，Esc 拒绝",
-    "pending_placeholder": "按 Enter 确认执行，按 Esc 拒绝",
+    "command_shortcut_hint": "请先核对操作详情，再选择执行或拒绝",
+    "pending_placeholder": "请先核对操作详情，再选择执行或拒绝",
     "approve": "执行",
     "reject": "拒绝",
     "send": "发送",
@@ -3157,7 +3159,6 @@
     "cache_creation_tokens": "缓存创建 {{count}}",
     "cache_request_count": "{{count}} 次请求",
     "compact": "压缩上下文",
-    "remember_approval": "本对话内不再询问相同命令（仅对命令执行生效）",
     "failed": "发送失败",
     "send_now": "立即发送",
     "editing_message": "正在编辑历史消息",

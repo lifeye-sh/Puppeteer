@@ -132,6 +132,7 @@ const AccessRequestPage = lazy(() => import("@/pages/accessrequest/AccessRequest
 const AccessRequestUserPage = lazy(() => import("@/pages/facade/AccessRequestUserPage"));
 const GlobalAIPage = lazy(() => import("@/pages/ai/GlobalAIPage"));
 const AccessDeniedPage = lazy(() => import("@/pages/identity/AccessDeniedPage"));
+const HelpPage = lazy(() => import("@/pages/help/HelpPage"));
 
 const routes = [
     {path: "/setup", element: <SetupPage/>},
@@ -156,6 +157,7 @@ const routes = [
     {
         element: <UserLayout/>,
         children: [
+            {path: "/x-help", element: <HelpPage legacy/>},
             {path: "/x-asset", element: <FacadePage/>,},
             {path: "/x-database-asset", element: <DatabaseAssetFacadePage/>,},
             {path: "/x-website", element: <WebsiteFacadePage/>,},
@@ -169,6 +171,7 @@ const routes = [
     {
         element: <ManagerLayout/>,
         children: [
+            {path: "/help", element: <HelpPage legacy/>},
             {path: "/dashboard", element: <DashboardPage/>},
             {path: "/ai", element: <GlobalAIPage/>},
             {path: "/user", element: <UserPage/>},
@@ -235,6 +238,7 @@ const routes = [
 
 const BackendAccessStatistics = lazy(() => import('./pages/backend/BackendAccessStatistics'));
 const backendRoutes = [
+ {path:'/help',element:<HelpPage/>},
  {path:'/access-log-stats',element:<BackendAccessStatistics/>},
  {path:'/ai',element:<CapabilityGate feature="ai.chat"><BackendAIPage/></CapabilityGate>},
  ...['/oidc/callback','/wechat-work/callback'].map(path=>({path,element:<BackendFederationCallback/>})),

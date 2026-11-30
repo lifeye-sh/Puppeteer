@@ -76,6 +76,10 @@ Actual beta0.12 images passed isolated Linux/systemd fresh installation and upgr
 
 ## Documentation and development
 
+Maintainers can use the [release coordinator](docs/RELEASING.md) for version preparation, checks, four component images, GitHub Release and the signed update index, with recorded stages and guarded retries.
+
+Run `npm run release:web` to open the local release console for configuration, preflight, explicit publication confirmation, progress and failure details.
+
 - [Project overview](docs/PROJECT-OVERVIEW.md) and [system updates](docs/SYSTEM-UPDATES.md)
 - [Deployment automation](docs/AUTO-DEPLOYMENT.md), [batch authorization](docs/BATCH-AUTHORIZATION.md) and [backup/recovery](docs/backend/implementation/backup-restore.md)
 - [Production deployment](deploy/production/README.md), [Docker Hub images](deploy/production/dockerhub.md) and [source deployment](docs/FRESH-INSTALL.md)

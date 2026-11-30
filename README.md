@@ -76,6 +76,7 @@ beta0.12 已通过实际发布镜像的隔离 Linux/systemd 全组件新安装�
 
 ## 文档导航
 
+- [中文系统操作手册](docs/manual/README.md)（登录后可从主界面右上角的「帮助文档」搜索和阅读）
 - [项目概览与组件职责](docs/PROJECT-OVERVIEW.md)
 - [系统更新与自升级](docs/SYSTEM-UPDATES.md)
 - [自动部署执行器](docs/AUTO-DEPLOYMENT.md) · [配置功能范围](docs/CONFIGURATION-AUTOMATION-ROADMAP.md) · [P2 专项运维](docs/OPERATIONS-AUTO-DEPLOYMENT.md)
@@ -84,6 +85,10 @@ beta0.12 已通过实际发布镜像的隔离 Linux/systemd 全组件新安装�
 - [后端运行说明](backend/README.md) · [后端设计](docs/backend/README.md) · [历史开发与验收](docs/backend/migration-rounds.md)
 
 ## 开发与发布
+
+发布维护者可使用[一键发布工具](docs/RELEASING.md)，串联版本准备、回归、四组件镜像、GitHub Release 和签名更新索引，支持阶段记录与受保护续跑。
+
+执行 `npm run release:web` 可打开本机 Web 发布控制台，填写参数、预检后确认发布，并查看进度和失败原因。
 
 生产部署使用 `deploy/production`；`backend/compose.yaml` 用于开发验收。源码版本见 [VERSION](VERSION)，发布状态见[版本元数据](deploy/production/source-release.json)。
 

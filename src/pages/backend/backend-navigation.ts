@@ -5,7 +5,7 @@ export type NavigationGroup = {key:string; label:string; pages:NavigationPage[]}
 export const navigationGroups:NavigationGroup[] = [
  {key:'workspace',label:'工作台',pages:[
   {path:'/x-asset',label:'我的资产'},
-  {path:'/ai',label:'AI 助手',feature:'ai.chat'},
+  {path:'/ai',label:'小P · AI 助手',feature:'ai.chat'},
   {path:'/x-database-asset',label:'我的数据库',feature:'database.assets'},
   {path:'/x-website',label:'我的 Web 资产'},
   {path:'/x-snippet',label:'我的命令片段'},

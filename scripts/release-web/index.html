@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Puppeteer · 发布控制台</title><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<body><header><a class="brand" href="/">P<span>•</span> Puppeteer</a><span class="pill">本机发布工作站</span></header><main>
+<div class="heading"><div><p class="eyebrow">RELEASE CENTER</p><h1>让每次发布都有据可查。</h1><p class="muted">从版本准备到签名索引，在一个页面完成预检、发布与续跑。</p></div><div class="current">当前源码版本<strong id="current">读取中</strong></div></div>
+<div id="error" class="notice error" role="alert" hidden></div>
+<div class="layout"><section class="card"><div class="card-title"><span class="number">01</span><h2>发布配置</h2></div>
+<form id="form"><label for="version">目标版本</label><input id="version" required pattern="beta[0-9]+\.[0-9]+" placeholder="例如 beta0.12" autocomplete="off">
+<label for="minimum">最低升级来源</label><input id="minimum" required pattern="beta[0-9]+\.[0-9]+" placeholder="例如 beta0.11" autocomplete="off">
+<label for="key">本机签名私钥路径</label><input id="key" required placeholder="C:\secure\release-private.json" autocomplete="off" spellcheck="false"><p class="help">仅引用本机文件。私钥内容不上传，不在浏览器中保存路径。</p>
+<div class="notice">发布前先将代码和目标版本说明提交至 origin/main，并保持工作区干净。Docker 与 GitHub 使用本机已有登录。</div>
+<label class="confirm"><input type="checkbox" id="confirm">我确认推送四个镜像，更新 GitHub 主分支、版本标签、Release 与签名索引。</label>
+<div class="buttons"><button id="check" type="submit">运行预检</button><button id="publish" type="button" class="primary" disabled>开始发布 / 续跑</button></div>
+<p id="hint" class="help">先预检，再确认发布。预检通过后 10 分钟内有效。</p></form></section>
+<section class="card"><div class="card-title"><span class="number">02</span><h2>执行进度</h2><span id="status" class="pill">等待操作</span></div><p id="summary" class="muted">关闭页面不会取消后台任务。发布时请保持控制台进程运行。</p><ol id="steps" class="steps"></ol><details open><summary>任务输出</summary><pre id="logs" aria-live="polite">尚未启动任务。</pre></details></section></div>
+<section class="card history"><div class="card-title"><span class="number">03</span><h2>本机发布记录</h2><button id="refresh" type="button" class="subtle">刷新</button></div><p class="help">选择未完成版本可填回参数。续跑仍需重新预检，不覆盖内容不同的已发布标签。</p><div class="table-wrap"><table><thead><tr><th>版本</th><th>最低来源</th><th>已记录阶段</th><th>更新时间</th><th>操作</th></tr></thead><tbody id="history"></tbody></table></div></section>
+<footer>固定发布至 lifeye-sh/Puppeteer 与 cloners/puppeteer-* · 不更新已有业务服务器</footer>
+</main></body></html>

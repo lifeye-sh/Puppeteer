@@ -136,6 +136,23 @@ func (a *App) routesR08Approval(h func(string, func(http.ResponseWriter, *http.R
 		writeJSON(w, 200, map[string]any{"items": v, "total": total})
 		return nil
 	})
+	h("GET /api/access-requests/submissions/{key}", func(w http.ResponseWriter, r *http.Request) error {
+		u, err := a.authenticated(r)
+		if err != nil {
+			return err
+		}
+		key := r.PathValue("key")
+		if !resource.ValidID(key) {
+			return fault.Invalid
+		}
+		v, err := a.approvals().Submission(r.Context(), u.ID, key, false)
+		if err != nil {
+			return err
+		}
+		w.Header().Set("Cache-Control", "no-store")
+		writeJSON(w, 200, map[string]string{"id": v.ID, "status": v.Status})
+		return nil
+	})
 	h("POST /api/access-requests", func(w http.ResponseWriter, r *http.Request) error {
 		u, e := a.authenticated(r)
 		if e != nil {
@@ -148,9 +165,28 @@ func (a *App) routesR08Approval(h func(string, func(http.ResponseWriter, *http.R
 		if !resource.ValidID(in.ScopeID) || !resource.ValidID(in.ResourceID) {
 			return fault.Invalid
 		}
+		key := r.Header.Get("Idempotency-Key")
+		if key != "" && !resource.ValidID(key) {
+			return fault.Invalid
+		}
 		in.ActorID = u.ID
 		var id string
+		status := "pending"
+		code := http.StatusCreated
 		e = a.db.Within(r.Context(), func(ctx context.Context) error {
+			if key != "" {
+				existing, err := a.approvals().Submission(ctx, u.ID, key, true)
+				if err != nil {
+					return err
+				}
+				if existing.ID != "" {
+					if !existing.MatchesSubmission(in) {
+						return fault.Conflict
+					}
+					id, status, code = existing.ID, existing.Status, http.StatusOK
+					return nil
+				}
+			}
 			scope, e := a.approvals().Scope(ctx, in.ScopeID, true)
 			if e != nil {
 				return e
@@ -161,7 +197,7 @@ func (a *App) routesR08Approval(h func(string, func(http.ResponseWriter, *http.R
 			if in.Duration > scope.MaxMinutes {
 				return fault.Invalid
 			}
-			id, e = a.approvals().Submit(ctx, in)
+			id, e = a.approvals().Submit(ctx, in, key)
 			if e != nil {
 				return e
 			}
@@ -173,7 +209,7 @@ func (a *App) routesR08Approval(h func(string, func(http.ResponseWriter, *http.R
 		if e != nil {
 			return e
 		}
-		writeJSON(w, 201, map[string]string{"id": id})
+		writeJSON(w, code, map[string]string{"id": id, "status": status})
 		return nil
 	})
 	h("POST /api/access-requests/{id}/decision", a.decideAccessRequest)

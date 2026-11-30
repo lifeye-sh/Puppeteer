@@ -58,6 +58,7 @@
     "10034": "修改電子郵件或手機號碼需要先完成驗證。"
   },
   "general": {
+    "help_manual": "說明文件",
     "created_at": "建立時間",
     "updated_at": "更新時間",
     "expired_at": "過期時間",
@@ -289,7 +290,7 @@
       "label": "系統設定"
     },
     "ai": {
-      "label": "AI 助手"
+      "label": "AI 助手（舊版）"
     }
   },
   "fs": {
@@ -3228,18 +3229,19 @@
   },
   "ai_assistant": {
     "scroll_to_bottom": "滾動到底部",
-    "title": "AI 助手",
+    "title": "AI 助手（舊版）",
+    "legacy_approval_policy": "舊版依平台和資產的策略執行工具。自動模式可能直接修改或刪除檔案。需要逐次確認時，請先讓管理員確認目標資產是否使用嚴格模式。",
     "model": "對話模型",
     "model_unavailable": "暫無模型",
     "history": "對話歷史",
     "new_chat": "新對話",
     "connection_error": "AI 連線失敗",
     "unknown_error": "AI 請求失敗",
-    "empty": "輸入問題開始使用 AI 助手",
+    "empty": "描述你想完成的目標，或遇到的問題。",
     "placeholder": "輸入問題，Shift + Enter 換行",
     "command_confirm": "確認執行操作",
-    "command_shortcut_hint": "按 Enter 執行，Esc 拒絕",
-    "pending_placeholder": "按 Enter 確認執行，按 Esc 拒絕",
+    "command_shortcut_hint": "請先核對操作詳情，再選擇執行或拒絕",
+    "pending_placeholder": "請先核對操作詳情，再選擇執行或拒絕",
     "approve": "執行",
     "reject": "拒絕",
     "send": "傳送",
@@ -3271,7 +3273,6 @@
     "cache_creation_tokens": "快取建立 {{count}}",
     "cache_request_count": "{{count}} 次請求",
     "compact": "壓縮上下文",
-    "remember_approval": "本對話內不再詢問相同命令（僅適用於命令執行）",
     "failed": "傳送失敗",
     "send_now": "立即傳送",
     "editing_message": "正在編輯歷史訊息",

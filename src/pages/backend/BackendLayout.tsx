@@ -1,4 +1,4 @@
-import {useEffect, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Link, useLocation} from 'react-router-dom';
 import {Alert, Breadcrumb, Button, ConfigProvider, Dropdown, Menu, theme} from 'antd';
 import zhCN from 'antd/locale/zh_CN';
@@ -11,8 +11,10 @@ import {clearCurrentUser} from '@/utils/permission';
 import './backend-layout.css';
 import {navigationLocation, visibleNavigation} from './backend-navigation';
 import BackendAIFloating from './BackendAIFloating';
+import {AskManualContext, type ManualQuestionHandle} from '../help/manual-question-context';
+import HelpLink from '@/components/HelpLink';
 
-const titles:Record<string,string>={'/':'数据概览','/info':'我的账号','/x-info':'我的账号','/oidc/server/consent':'应用授权','/graphics-playback':'录屏回放'};
+const titles:Record<string,string>={'/':'数据概览','/help':'帮助文档','/info':'我的账号','/x-info':'我的账号','/oidc/server/consent':'应用授权','/graphics-playback':'录屏回放'};
 
 export default function BackendLayout({children}:{children:ReactNode}) {
     const {pathname}=useLocation();
@@ -22,6 +24,7 @@ export default function BackendLayout({children}:{children:ReactNode}) {
 }
 function ManagementShell({children}:{children:ReactNode}) {
     const {account,runtime,capabilities}=useBackendRuntime();
+    const assistant=useRef<ManualQuestionHandle>(null);
     const branding=useBackendBranding();
     const brandName=branding.data?.name??'Puppeteer';
     const {pathname}=useLocation();const client=useQueryClient();
@@ -49,14 +52,17 @@ function ManagementShell({children}:{children:ReactNode}) {
                 <header className="nt-management-header">
                     <Breadcrumb items={breadcrumbs}/>
                     <div className="nt-management-header-actions"><span className="nt-language"><Languages size={15}/>简体中文</span><Link to="/x-asset" title="我的资产" aria-label="打开我的资产"><Monitor size={17}/></Link>
+                        <HelpLink label="帮助文档"/>
                         <Button type="text" aria-label={dark?'切换浅色模式':'切换深色模式'} icon={dark?<Sun size={17}/>:<Moon size={17}/>} onClick={()=>setDark(v=>{localStorage.setItem('nt-management-theme',v?'light':'dark');return !v})}/>
                         <Dropdown trigger={['click']} menu={{items:[{key:'account',icon:<UserRound size={14}/>,label:<Link to="/info">我的账号与 MFA</Link>},{key:'logout',icon:<LogOut size={14}/>,label:'退出登录',disabled:leaving,onClick:()=>void logout()}]}}><button className="nt-account-menu"><span className="nt-account-avatar">{(account.nickname||account.username).slice(0,1).toUpperCase()}</span><span>{account.nickname||account.username}</span><ChevronDown size={13}/></button></Dropdown>
                     </div>
                 </header>
-                <div className="nt-management-content">{error&&<Alert type="error" title={error} closable onClose={()=>setError('')}/>} {children}</div>
+                <div className="nt-management-content">{error&&<Alert type="error" title={error} closable onClose={()=>setError('')}/>}
+                    <AskManualContext.Provider value={capabilities.features['ai.chat']?.state==='available' ? topic=>assistant.current?.askAbout(topic) : null}>{children}</AskManualContext.Provider>
+                </div>
                 <footer className="nt-management-footer">{brandName} <span>·</span> {branding.data?.copyright??'运维管理平台'} {branding.data?.icp&&<><span>·</span> {branding.data.icp}</>} <span>·</span> {runtime.release}</footer>
             </div>
-            <BackendAIFloating/>
+            <BackendAIFloating ref={assistant}/>
         </div>
     </ConfigProvider>;
 }
