@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 umask 077
 revision=4d47a99fadc77542aca36a9a527e8e57e07f2659
-version=beta0.14
+version=beta0.15
 install_dir=/opt/puppeteer
 project=puppeteer
 host_name=

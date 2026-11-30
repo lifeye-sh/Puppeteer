@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 umask 077
 install_dir=/opt/puppeteer
-version=beta0.14
+version=beta0.15
 check_only=0
 enable_database_proxy=0
 database_host=
